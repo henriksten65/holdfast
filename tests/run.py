@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """python3 tests/run.py : cross-checks both rule engines and drives the page in headless Chromium."""
 import json, queue, shutil, subprocess, sys, tempfile, threading, time
-from functools import partial
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -24,13 +23,14 @@ class Handler(server.Handler):
         self.reply(200, {})
 
 
-srv = server.Server(("127.0.0.1", 0), partial(Handler, directory=str(ROOT / "static")))
+srv = server.Server(("127.0.0.1", 0), Handler)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 chrome = shutil.which("chromium") or shutil.which("google-chrome") or sys.exit("Chromium or Chrome is needed")
 
 
 def page(name, seconds):
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True, dir=Path.home(), prefix="holdfast-test-") as profile:
+    profile = tempfile.mkdtemp(dir=str(Path.home()), prefix="holdfast-test-")
+    try:
         p = subprocess.Popen([chrome, "--headless", "--disable-gpu", f"--user-data-dir={profile}", "--window-size=1250,900",
                               "--remote-debugging-port=0", f"http://127.0.0.1:{srv.server_port}/tests/{name}"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -42,6 +42,8 @@ def page(name, seconds):
             p.terminate()
             p.wait()
             time.sleep(.5)
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
 
 
 data = json.loads(page("engine.html", 200))

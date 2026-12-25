@@ -6,18 +6,20 @@
 """
 import argparse
 import json
+import os
 import re
 import secrets
 import socket
 import threading
 import time
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import HTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+from socketserver import ThreadingMixIn
 from urllib.parse import parse_qs, urlsplit
 
 import rules
 
+STATIC = str(Path(__file__).resolve().parent / "static")
 ROOMS, CHANGED = {}, threading.Condition()
 MAX_ROOMS, MAX_AGE, WAIT = 2000, 24 * 3600, 25
 
@@ -142,6 +144,12 @@ POST = {"new": api_new, "join": api_join, "seat": api_seat, "move": api_move,
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 60
+    extensions_map = dict(SimpleHTTPRequestHandler.extensions_map, **{
+        ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"})
+
+    def translate_path(self, path):
+        # The handler's own directory option needs Python 3.7, so move its result into STATIC
+        return os.path.join(STATIC, os.path.relpath(super().translate_path(path), os.getcwd()))
 
     def log_message(self, *args):
         pass
@@ -188,7 +196,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.close_connection = True
             return self.reply(413, {"error": "Request too large"})
         raw = self.rfile.read(int(size))
-        action = POST.get(self.path.removeprefix("/api/"))
+        action = POST.get(self.path[5:]) if self.path.startswith("/api/") else None
         if not action:
             return self.reply(404, {"error": "Unknown request"})
         try:
@@ -206,7 +214,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.reply(200, out)
 
 
-class Server(ThreadingHTTPServer):
+class Server(ThreadingMixIn, HTTPServer):  # ThreadingHTTPServer needs Python 3.7
     daemon_threads = True
 
     def handle_error(self, request, client_address):
@@ -227,8 +235,7 @@ def main():
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--lan", action="store_true", help="accept players from other computers")
     a = ap.parse_args()
-    handler = partial(Handler, directory=str(Path(__file__).parent / "static"))
-    srv = Server(("0.0.0.0" if a.lan else "127.0.0.1", a.port), handler)
+    srv = Server(("0.0.0.0" if a.lan else "127.0.0.1", a.port), Handler)
     print(f"Holdfast is running at http://localhost:{a.port}/", flush=True)
     if a.lan and lan_address():
         print(f"Other computers on your network: http://{lan_address()}:{a.port}/", flush=True)

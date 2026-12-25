@@ -21,7 +21,7 @@ or endorsed by the makers of DVONN.
 
 ## Run it
 
-You need Python 3.9 or later, and nothing else.
+You need Python 3.6 or later, and nothing else.
 
     python3 server.py              # only this computer: http://localhost:8000/
     python3 server.py --lan        # also other computers on your network
