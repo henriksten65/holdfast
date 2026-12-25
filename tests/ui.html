@@ -1,0 +1,58 @@
+<!DOCTYPE html><script src="/engine.js"></script><script src="/ai.js"></script><pre id="out"></pre><iframe id="f" src="/" style="width:1200px;height:760px;border:0"></iframe><script>
+// Drives the real page: clues, moves, undo, and an online game against a scripted opponent
+const log = [], ok = (n, v, x = '') => log.push((v ? 'ok   ' : 'FAIL ') + n + ' ' + x), wait = t => new Promise(r => setTimeout(r, t));
+const until = async (fn, t = 12000) => { const e = Date.now() + t; while (Date.now() < e) { if (fn()) return true; await wait(40); } return false; };
+const post = (a, d) => fetch('/api/' + a, { method: 'POST', body: JSON.stringify(d) }).then(async r => ({ status: r.status, ...await r.json() }));
+(async () => { try {
+  await wait(700);
+  const w = f.contentWindow, d = w.document, $ = i => d.getElementById(i);
+  w.addEventListener('error', e => ok('no page error', false, e.message));
+  const cell = i => d.querySelector(`.cell[data-i="${i}"]`);
+  const over = i => cell(i).dispatchEvent(new w.PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+  const click = i => cell(i).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  const stacks = () => [...d.querySelectorAll('.cell')].map(c => c.dataset.s);
+  const marked = c => [...d.querySelectorAll('.cell.' + c)].map(x => +x.dataset.i);
+  const free = st => st.map((x, i) => i).filter(i => Engine.targets(st, i).length && st[i].endsWith('w'));
+  let st = stacks(), wh = st.map((x, i) => i).filter(i => st[i] === 'w');
+  ok('board starts full', st.every(Boolean));
+  let good = true;
+  for (const i of wh) { over(i); const t = Engine.targets(st, i).sort((a, b) => a - b); good &&= String(marked('target')) === String(t) && marked(t.length ? 'source' : 'stuck')[0] === i; }
+  ok('hover clue matches the rules for every white piece', good);
+  over(st.indexOf('b')); ok('no clue on opponent pieces', !marked('target').length && !marked('stuck').length);
+  const a = free(st)[0], b = Engine.targets(st, a)[0];
+  click(a); over(b); click(b);
+  ok('computer replies', await until(() => $('status').textContent.includes('Your turn') && stacks().filter(x => !x).length >= 2), $('status').textContent);
+  $('undo').click(); await wait(100);
+  ok('undo restores', String(stacks()) === String(st));
+  // online
+  $('new-open').click(); d.querySelector('[name=mode][value=net]').click(); await wait(50); $('go').click();
+  ok('invitation shown', await until(() => $('invite-link')), w.location.hash);
+  const id = w.location.hash.slice(3), j = await post('join', { id });
+  ok('opponent joins as black', j.colour === 'b');
+  ok('page notices', await until(() => $('status').textContent === 'Your turn'));
+  st = stacks();
+  const x = free(st)[0], y = Engine.targets(st, x)[0];
+  let bad = await post('move', { id, token: j.token, round: 1, ply: 49, move: [x, y] });
+  ok('server refuses wrong player', bad.status === 409);
+  click(x); await wait(50); click(y);
+  await until(() => $('status').textContent.includes('Black'));
+  let v = (await fetch('/api/state?id=' + id).then(r => r.json())).game;
+  ok('move reached server', String(v.log.at(-1)) === String([x, y]));
+  let s = v.log.reduce(Engine.apply, Engine.start());
+  bad = await post('move', { id, token: j.token, round: 1, ply: 50, move: [x, y] }); ok('server refuses illegal move', bad.status === 409);
+  const m = AI.choose(s, 'easy'); await post('move', { id, token: j.token, round: 1, ply: 50, move: m });
+  s = Engine.apply(s, m);
+  ok('reply shows on page', await until(() => String(stacks()) === String(s.stacks) && $('status').textContent === 'Your turn'));
+  $('resign').click(); $('resign').click();
+  ok('resign', await until(() => $('status').textContent.startsWith('You lose')), $('status').textContent);
+  await post('rematch', { id, token: j.token });
+  ok('rematch offered', await until(() => $('notice').textContent.includes('wants')));
+  $('notice').querySelector('button').click();
+  ok('rematch swaps colours', await until(() => $('p-b').textContent.includes('You') && !$('resign').hidden), $('status').textContent);
+  // placement, same screen
+  $('new-open').click(); d.querySelector('[name=mode][value=hot]').click(); d.querySelector('[name=quick][value="0"]').click(); $('go').click(); await wait(100);
+  for (const i of Engine.randomSetup()) { click(i[0]); await wait(5); }
+  ok('placing fills the board', stacks().join('').length === 49 && stacks().filter(x => x === 'r').length === 3 && $('status').textContent.includes('White'));
+} catch (e) { ok('script', false, e.stack); }
+out.textContent = log.join('\n') + '\nDONE'; fetch('/report', { method: 'POST', body: out.textContent }); })();
+</script>

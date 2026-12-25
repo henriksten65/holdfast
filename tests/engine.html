@@ -1,0 +1,30 @@
+<!DOCTYPE html><pre id="out"></pre><script src="/engine.js"></script><script src="/ai.js"></script><script>
+// Random games for the Python rules to replay, plus strength matches for the AI
+const games = [];
+for (let g = 0; g < 150; g++) {
+  let s = Engine.start(); const log = [], turns = [];
+  const setup = Engine.randomSetup();
+  while (!s.over) {
+    let m;
+    if (s.ply < 49) m = setup[s.ply];
+    else {
+      const all = [];
+      s.stacks.forEach((x, i) => { if (x && Engine.top(x) === s.turn) for (const j of Engine.targets(s.stacks, i)) all.push([i, j]); });
+      m = all[Math.random() * all.length | 0];
+    }
+    s = Engine.apply(s, m); log.push(m); turns.push(s.turn);
+  }
+  games.push({ log, turns, stacks: s.stacks });
+}
+const wins = {};
+for (const [a, b, n] of [['medium', 'easy', 10], ['hard', 'medium', 6]]) {
+  let w = 0;
+  for (let g = 0; g < n; g++) {
+    let s = Engine.start(); const side = g % 2 ? 'b' : 'w';
+    while (!s.over) s = Engine.apply(s, AI.choose(s, s.turn === side ? a : b, 60));
+    const p = Engine.score(s), o = Engine.other(side); w += p[side] > p[o] ? 1 : p[side] === p[o] ? .5 : 0;
+  }
+  wins[a + ' v ' + b] = w + '/' + n;
+}
+out.textContent = JSON.stringify({ games, wins }); fetch('/report', { method: 'POST', body: out.textContent });
+</script>
