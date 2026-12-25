@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SHOLL</title>
+<meta name="description" content="Place pearls, force jumps and shrink the shoal. A two-player game by the rules of ZÈRTZ.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body>
+<template id="rules-text">
+  <p><b>Goal.</b> Capture enough pearls. The full game needs 4 white, 5 grey, 6 black, or 3 of each colour. The short game needs 3 white, 4 grey, 5 black, or 2 of each. The pearls belong to nobody until they are captured, so both players use all three colours.</p>
+  <h3>If no jump is possible</h3>
+  <ul>
+    <li>Take a pearl of any colour from below the board and put it on a free ring.</li>
+    <li>Then take one free ring away from the edge of the board. It must be possible to slide it out: two sides next to each other have to be open. If there is no such ring, skip this.</li>
+  </ul>
+  <h3>If a jump is possible, you must jump</h3>
+  <p>A pearl jumps over a neighbour to the free ring right behind it, and you capture the pearl it jumped over. If the same pearl can jump again, it must go on. When there are several ways to jump, you choose, and you may choose the shorter one. After jumping, your turn is over.</p>
+  <h3>Cutting off</h3>
+  <p>If a group of rings is cut off from the rest and has a pearl on every ring, the player who brought that about wins those pearls, and the rings are gone. Here this happens by itself.</p>
+  <h3>Running out</h3>
+  <p>When all pearls below the board are used, you place pearls that you have captured.</p>
+  <h3>Reading the board</h3>
+  <p>Point at a pearl, or tap it, to see where it can jump. A padlock means that it can’t. With a pearl selected, point at a landing ring to see what you capture. Marked rings and pearls are the ones you can use right now.</p>
+</template>
+<script src="../shared/hex.js"></script>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="../shared/art.js"></script>
+<script src="view.js"></script>
+<script src="../shared/search.js"></script>
+<script src="../shared/shell.js"></script>
+</body>
+</html>

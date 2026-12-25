@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WHYRL</title>
+<meta name="description" content="Move your whirlpools, flip what they pass over and line up five. A two-player game by the rules of YINSH.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body>
+<template id="rules-text">
+  <p><b>Goal.</b> Be the first to take three of your own rings off the board, one for every row of five you make. In the short game, one row wins.</p>
+  <h3>1. Placing rings</h3>
+  <p>White starts. You take turns to place your five rings on any spaces.</p>
+  <h3>2. Moving rings</h3>
+  <p>On your turn, choose one of your rings. A marker in your colour stays behind where the ring was, and the ring moves in a straight line:</p>
+  <ul>
+    <li>It may cross any number of empty spaces.</li>
+    <li>It may pass over markers that lie next to each other, but then has to stop on the first empty space behind them.</li>
+    <li>It can’t pass over other rings.</li>
+  </ul>
+  <p>All markers that the ring passed over are turned over and change colour, yours as well as your opponent’s.</p>
+  <h3>3. Rows of five</h3>
+  <p>When five markers of your colour lie in an unbroken line, take those five off, and then one of your own rings. If the row is longer, you choose which five. You can also make a row for your opponent. Whoever made the move takes their rows first.</p>
+  <h3>The end</h3>
+  <p>If all 51 markers are on the board before anyone has won, whoever has taken off the most rings wins. If you can’t move any ring, you pass.</p>
+  <h3>Reading the board</h3>
+  <p>Point at one of your rings, or tap it, to see where it can go. A padlock means that it can’t move. With a ring selected, point at a landing space to see which markers will turn over.</p>
+</template>
+<script src="../shared/hex.js"></script>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="../shared/art.js"></script>
+<script src="view.js"></script>
+<script src="../shared/search.js"></script>
+<script src="../shared/shell.js"></script>
+</body>
+</html>

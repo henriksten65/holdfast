@@ -1,4 +1,4 @@
-"""The same rules as static/engine.js, so the server can referee online games."""
+"""The same rules as rules.js, so the server can referee online games."""
 import random
 
 LEN, OFF = [9, 10, 11, 10, 9], [2, 1, 0, 1, 2]
@@ -25,7 +25,7 @@ class Illegal(ValueError):
 
 
 class Game:
-    def __init__(self):
+    def __init__(self, opt=True):
         self.stacks, self.turn, self.ply, self.over = [""] * 49, "w", 0, False
 
     def targets(self, i):
@@ -75,5 +75,6 @@ class Game:
                 self.over = True
 
 
-def random_setup():
-    return [[i] for i in random.sample(range(49), 49)]
+def opening(opt):
+    """The random board is dealt as 49 ordinary placements."""
+    return [[i] for i in random.sample(range(49), 49)] if opt else []

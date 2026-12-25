@@ -1,8 +1,6 @@
 // Computer opponent: heuristic placement, then iterative-deepening alpha-beta.
-// Runs as a Web Worker, or directly in the page when workers are unavailable (file://).
-if (typeof importScripts === 'function') importScripts('engine.js');
-const AI = (() => {
-  const { RAYS, NEAR, CELLS } = Engine;
+const Brain = (() => {
+  const { RAYS, NEAR, CELLS } = Rules;
   const LEVEL = { easy: { depth: 1, noise: 45, ms: 300 }, medium: { depth: 2, noise: 6, ms: 700 }, hard: { depth: 30, noise: 0, ms: 1400 } };
   const WIN = 100000;
   const dist = (a, b) => {
@@ -34,7 +32,7 @@ const AI = (() => {
     const p = { h: new Int8Array(49), t: new Int8Array(49), r: new Uint8Array(49) };
     s.stacks.forEach((x, i) => {
       if (!x) return;
-      const c = Engine.top(x);
+      const c = Rules.top(x);
       p.h[i] = x.length; p.t[i] = c === 'w' ? 1 : c === 'b' ? -1 : 2; p.r[i] = x.includes('r') ? 1 : 0;
     });
     return p;
@@ -98,7 +96,7 @@ const AI = (() => {
   }
 
   function choose(s, level, ms) {
-    if (Engine.placing(s)) return place(s, level);
+    if (Rules.placing(s)) return place(s, level);
     const cfg = LEVEL[level], side = s.turn === 'w' ? 1 : -1, p = convert(s);
     let moves = order(p, gen(p, side), side), best = moves[0];
     stop = Date.now() + (ms || cfg.ms);
@@ -121,4 +119,3 @@ const AI = (() => {
   }
   return { choose };
 })();
-if (typeof importScripts === 'function') onmessage = e => postMessage({ id: e.data.id, move: AI.choose(e.data.state, e.data.level) });

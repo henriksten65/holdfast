@@ -1,58 +1,85 @@
-<!DOCTYPE html><script src="/engine.js"></script><script src="/ai.js"></script><pre id="out"></pre><iframe id="f" src="/" style="width:1200px;height:760px;border:0"></iframe><script>
-// Drives the real page: clues, moves, undo, and an online game against a scripted opponent
-const log = [], ok = (n, v, x = '') => log.push((v ? 'ok   ' : 'FAIL ') + n + ' ' + x), wait = t => new Promise(r => setTimeout(r, t));
-const until = async (fn, t = 12000) => { const e = Date.now() + t; while (Date.now() < e) { if (fn()) return true; await wait(40); } return false; };
+<!DOCTYPE html><iframe id="f" style="width:1200px;height:760px;border:0"></iframe><script>
+// Drives the real page of one game: clues, computer, undo, same screen, and an online game against a scripted opponent
+const kind = location.search.slice(1), log = [], ok = (n, v, x = '') => log.push((v ? 'ok   ' : 'FAIL ') + kind + ': ' + n + ' ' + x), wait = t => new Promise(r => setTimeout(r, t));
+const until = async (fn, t = 15000) => { const e = Date.now() + t; while (Date.now() < e) { if (fn()) return true; await wait(20); } return false; };
 const post = (a, d) => fetch('/api/' + a, { method: 'POST', body: JSON.stringify(d) }).then(async r => ({ status: r.status, ...await r.json() }));
+const load = src => new Promise(r => { const s = document.createElement('script'); s.src = src; s.onload = r; document.head.append(s); });
 (async () => { try {
-  await wait(700);
+  for (const n of ['shared/hex.js', kind + '/rules.js', kind + '/ai.js', 'shared/search.js']) await load('/' + n);
+  f.src = `/${kind}/`; await new Promise(r => { f.onload = r; });
   const w = f.contentWindow, d = w.document, $ = i => d.getElementById(i);
   w.addEventListener('error', e => ok('no page error', false, e.message));
-  const cell = i => d.querySelector(`.cell[data-i="${i}"]`);
+  w.addEventListener('unhandledrejection', e => ok('no page error', false, e.reason?.stack));
+  const cell = i => d.querySelector(`.cell[data-i="${i}"]`), S = () => w.shell.state, J = JSON.stringify;
   const over = i => cell(i).dispatchEvent(new w.PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
   const click = i => cell(i).dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
-  const stacks = () => [...d.querySelectorAll('.cell')].map(c => c.dataset.s);
-  const marked = c => [...d.querySelectorAll('.cell.' + c)].map(x => +x.dataset.i);
-  const free = st => st.map((x, i) => i).filter(i => Engine.targets(st, i).length && st[i].endsWith('w'));
-  let st = stacks(), wh = st.map((x, i) => i).filter(i => st[i] === 'w');
-  ok('board starts full', st.every(Boolean));
-  let good = true;
-  for (const i of wh) { over(i); const t = Engine.targets(st, i).sort((a, b) => a - b); good &&= String(marked('target')) === String(t) && marked(t.length ? 'source' : 'stuck')[0] === i; }
-  ok('hover clue matches the rules for every white piece', good);
-  over(st.indexOf('b')); ok('no clue on opponent pieces', !marked('target').length && !marked('stuck').length);
-  const a = free(st)[0], b = Engine.targets(st, a)[0];
-  click(a); over(b); click(b);
-  ok('computer replies', await until(() => $('status').textContent.includes('Your turn') && stacks().filter(x => !x).length >= 2), $('status').textContent);
-  $('undo').click(); await wait(100);
-  ok('undo restores', String(stacks()) === String(st));
-  // online
-  $('new-open').click(); d.querySelector('[name=mode][value=net]').click(); await wait(50); $('go').click();
-  ok('invitation shown', await until(() => $('invite-link')), w.location.hash);
+  const marked = c => [...d.querySelectorAll('.cell.' + c)].map(x => +x.dataset.i).sort((a, b) => a - b);
+  const pick = s => { const a = Rules.moves(s); return a[Math.random() * a.length | 0]; };
+  const auto = s => s.phase === 'row' && Rules.moves(s).length <= 2;
+  // Hovering every cell must show exactly the legal landings
+  const clues = () => {
+    const s = S(), all = Rules.moves(s); let good = true, n = 0;
+    if (s.phase === 'hop') return true;
+    for (const c of d.querySelectorAll('.cell')) {
+      if (c.style.display === 'none') continue;
+      const i = +c.dataset.i; over(i);
+      const want = all.filter(m => m.length === 2 && m[0] === i).map(m => m[1]).sort((a, b) => a - b);
+      good = good && J(marked('target')) === J(want) && (!want.length || J(marked('source')) === J([i])); n += want.length;
+    }
+    $('board').dispatchEvent(new w.PointerEvent('pointerleave'));
+    return good;
+  };
+  const start = async (mode, opt) => {
+    $('new-open').click(); d.querySelector(`[name=mode][value=${mode}]`).click(); d.querySelector(`[name=opt][value="${opt}"]`).click(); await wait(30); $('go').click(); await wait(60);
+  };
+  await until(() => w.shell.ready);
+  // a few turns against the computer
+  let good = true, played = 0;
+  for (let k = 0; k < 14 && !S().over; k++) {
+    if (!await until(() => (w.shell.ready && !auto(S())) || S().over)) { ok('computer answers', false, J(S())); break; }
+    if (S().over) break;
+    good = good && clues(); const m = pick(S()), p = S().ply; for (const i of m) click(i); played++;
+    await until(() => S().ply > p);
+  }
+  ok('hover clues match the rules', good); ok('plays against the computer', played > 3, played + ' steps');
+  await until(() => w.shell.ready || S().over);
+  const was = S().ply; $('undo').click(); await wait(20); ok('undo', S().ply < was);
+  // same screen, a complete game
+  await start('hot', '0'); let same = true, s = S();
+  for (let k = 0; k < 500 && !s.over; k++) {
+    if (auto(s)) s = Rules.apply(s, Rules.moves(s)[0]);
+    else { const m = pick(s); if (k % 25 === 0) same = same && clues(); s = Rules.apply(s, m); for (const i of m) if (!(m.length === 2 && i === m[0] && Rules.moves(S()).every(x => x[0] === i) && S().phase === 'hop')) click(i); }
+    if (!await until(() => S().ply >= s.ply, 4000)) { same = false; ok('step', false, J([s.phase, S().phase, s.ply, S().ply])); break; }
+    same = same && J(S()) === J(s);
+  }
+  ok('same-screen game follows the rules', same, `${s.ply} steps, over: ${s.over}, ${$('status').textContent}`);
+  // online, both sides
+  d.querySelector('[name=colour][value=w]').click(); await start('net', '1');
+  ok('invitation', await until(() => $('invite-link')));
   const id = w.location.hash.slice(3), j = await post('join', { id });
-  ok('opponent joins as black', j.colour === 'b');
-  ok('page notices', await until(() => $('status').textContent === 'Your turn'));
-  st = stacks();
-  const x = free(st)[0], y = Engine.targets(st, x)[0];
-  let bad = await post('move', { id, token: j.token, round: 1, ply: 49, move: [x, y] });
-  ok('server refuses wrong player', bad.status === 409);
-  click(x); await wait(50); click(y);
-  await until(() => $('status').textContent.includes('Black'));
+  ok('opponent joins', j.colour === 'b' && j.game.kind === kind);
+  await until(() => w.shell.ready); same = true; s = S();
   let v = (await fetch('/api/state?id=' + id).then(r => r.json())).game;
-  ok('move reached server', String(v.log.at(-1)) === String([x, y]));
-  let s = v.log.reduce(Engine.apply, Engine.start());
-  bad = await post('move', { id, token: j.token, round: 1, ply: 50, move: [x, y] }); ok('server refuses illegal move', bad.status === 409);
-  const m = AI.choose(s, 'easy'); await post('move', { id, token: j.token, round: 1, ply: 50, move: m });
-  s = Engine.apply(s, m);
-  ok('reply shows on page', await until(() => String(stacks()) === String(s.stacks) && $('status').textContent === 'Your turn'));
-  $('resign').click(); $('resign').click();
-  ok('resign', await until(() => $('status').textContent.startsWith('You lose')), $('status').textContent);
+  const base = v.log.length;
+  const wrong = await post('move', { id, token: j.token, round: 1, ply: base, move: pick(s) }); ok('server refuses the wrong player', wrong.status === 409);
+  for (let k = 0; k < 60 && !s.over; k++) {
+    const m = auto(s) ? Rules.moves(s)[0] : pick(s);
+    if (s.turn === 'w') { if (!await until(() => (w.shell.ready || auto(s)) && S().ply >= s.ply, 5000)) { same = false; break; } if (!auto(s)) for (const i of m) if (!(s.phase === 'hop' && i === m[0])) click(i); }
+    else {
+      if (k % 5 === 0) { const bad = await post('move', { id, token: j.token, round: 1, ply: v.log.length, move: [0, 0] }); same = same && bad.status === 409; }
+      let r; for (let t = 0; t < 100; t++) { r = await post('move', { id, token: j.token, round: 1, ply: base + k, move: m }); if (r.status === 200) break; await wait(20); }
+      if (r.status !== 200) { same = false; ok('reply', false, r.error); break; }
+    }
+    s = Rules.apply(s, m);
+    if (!await until(() => S().ply >= s.ply, 6000) || J(S()) !== J(s)) { same = false; ok('online step', false, J([m, s.phase, S().phase, s.ply, S().ply])); break; }
+  }
+  ok('online game stays in step', same, s.ply - base + ' steps');
+  if (!s.over) { await until(() => !$('resign').hidden); $('resign').click(); $('resign').click(); ok('resign', await until(() => $('status').textContent.startsWith('You lose')), $('status').textContent); }
+  await until(() => $('notice').querySelector('button'));
   await post('rematch', { id, token: j.token });
   ok('rematch offered', await until(() => $('notice').textContent.includes('wants')));
   $('notice').querySelector('button').click();
-  ok('rematch swaps colours', await until(() => $('p-b').textContent.includes('You') && !$('resign').hidden), $('status').textContent);
-  // placement, same screen
-  $('new-open').click(); d.querySelector('[name=mode][value=hot]').click(); d.querySelector('[name=quick][value="0"]').click(); $('go').click(); await wait(100);
-  for (const i of Engine.randomSetup()) { click(i[0]); await wait(5); }
-  ok('placing fills the board', stacks().join('').length === 49 && stacks().filter(x => x === 'r').length === 3 && $('status').textContent.includes('White'));
+  ok('rematch swaps sides', await until(() => $('p-b').textContent.includes('You') && !$('resign').hidden));
 } catch (e) { ok('script', false, e.stack); }
-out.textContent = log.join('\n') + '\nDONE'; fetch('/report', { method: 'POST', body: out.textContent }); })();
+fetch('/report', { method: 'POST', body: log.join('\n') + '\nDONE' }); })();
 </script>

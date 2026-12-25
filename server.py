@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Holdfast web server: static files plus online games. Standard library only.
+"""Web server for SURJ, SHOLL, DRYFT and WHYRL: the pages plus online games. Standard library only.
 
     python3 server.py              only this computer
     python3 server.py --lan        anyone who can reach this computer
 """
 import argparse
+import importlib
 import json
 import os
 import re
@@ -17,27 +18,28 @@ from pathlib import Path
 from socketserver import ThreadingMixIn
 from urllib.parse import parse_qs, urlsplit
 
-import rules
+from shared.hexgrid import OTHER
 
-STATIC = str(Path(__file__).resolve().parent / "static")
+ROOT = str(Path(__file__).resolve().parent)
+GAMES = {g: importlib.import_module(g + ".rules") for g in ("surj", "sholl", "dryft", "whyrl")}
+PUBLIC = re.compile(r"(index\.html|icon\.svg|((%s|shared)(/[\w-]+\.(html|js|css|svg))?))?" % "|".join(GAMES))
 ROOMS, CHANGED = {}, threading.Condition()
-MAX_ROOMS, MAX_AGE, WAIT = 2000, 24 * 3600, 25
+MAX_ROOMS, MAX_AGE, MAX_LOG, WAIT = 2000, 24 * 3600, 2000, 25
 
 
 class Room:
-    def __init__(self, quick):
+    def __init__(self, kind, opt):
         self.id = secrets.token_urlsafe(6)
-        self.quick, self.seats = quick, {}  # colour -> secret token
+        self.kind, self.opt, self.seats = kind, opt, {}  # colour -> secret token
         self.version = self.round = 0
         self.deal()
 
     def deal(self):
-        self.game, self.log = rules.Game(), []
+        self.game, self.log = GAMES[self.kind].Game(self.opt), []
         self.resigned, self.rematch = None, set()
         self.round += 1
-        if self.quick:
-            for m in rules.random_setup():
-                self.play(m)
+        for m in GAMES[self.kind].opening(self.opt):
+            self.play(m)
         self.touch()
 
     def play(self, move):
@@ -55,8 +57,9 @@ class Room:
         raise Problem(403, "You are not a player in this game")
 
     def view(self):
-        return {"id": self.id, "version": self.version, "round": self.round, "log": self.log,
-                "ready": len(self.seats) == 2, "resigned": self.resigned, "rematch": sorted(self.rematch)}
+        return {"id": self.id, "kind": self.kind, "opt": self.opt, "version": self.version, "round": self.round,
+                "log": self.log, "ready": len(self.seats) == 2,
+                "resigned": self.resigned, "rematch": sorted(self.rematch)}
 
 
 class Problem(Exception):
@@ -73,12 +76,14 @@ def room(rid):
 
 
 def api_new(d):
+    if d.get("kind") not in GAMES:
+        raise Problem(400, "Unknown game")
     now = time.time()
     for k in [k for k, r in ROOMS.items() if now - r.seen > MAX_AGE]:
         del ROOMS[k]
     if len(ROOMS) >= MAX_ROOMS:
         raise Problem(503, "The server is full, try again later")
-    r = Room(d.get("quick") is True)
+    r = Room(d["kind"], d.get("opt") is True)
     colour = d.get("colour") if d.get("colour") in ("w", "b") else secrets.choice("wb")
     token = r.seats[colour] = secrets.token_urlsafe(18)
     ROOMS[r.id] = r
@@ -107,9 +112,11 @@ def api_move(d):
         raise Problem(409, "Your opponent has not joined yet")
     if r.resigned or r.round != d.get("round") or len(r.log) != d.get("ply") or r.game.turn != c:
         raise Problem(409, "It is not your turn")
+    if len(r.log) >= MAX_LOG:
+        raise Problem(409, "This game has become too long")
     try:
         r.play(d.get("move"))
-    except rules.Illegal as e:
+    except ValueError as e:
         raise Problem(409, str(e))
     r.touch()
     return {"game": r.view()}
@@ -131,7 +138,7 @@ def api_rematch(d):
         raise Problem(409, "This game is not finished")
     r.rematch.add(c)
     if len(r.rematch) == 2:
-        r.seats = {rules.OTHER[k]: t for k, t in r.seats.items()}  # swap colours
+        r.seats = {OTHER[k]: t for k, t in r.seats.items()}  # swap colours
         r.deal()
     r.touch()
     return {"game": r.view()}
@@ -148,8 +155,11 @@ class Handler(SimpleHTTPRequestHandler):
         ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"})
 
     def translate_path(self, path):
-        # The handler's own directory option needs Python 3.7, so move its result into STATIC
-        return os.path.join(STATIC, os.path.relpath(super().translate_path(path), os.getcwd()))
+        # The handler's own directory option needs Python 3.7, so map the path here instead.
+        # Only the pages themselves are served, nothing else from this folder.
+        name = os.path.relpath(super().translate_path(path), os.getcwd()).replace(os.sep, "/")
+        name = "" if name == "." else name
+        return os.path.join(ROOT, name if PUBLIC.fullmatch(name) else "no-such-file")
 
     def log_message(self, *args):
         pass
@@ -231,12 +241,12 @@ def lan_address():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Holdfast web server")
+    ap = argparse.ArgumentParser(description="Web server for SURJ, SHOLL, DRYFT and WHYRL")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--lan", action="store_true", help="accept players from other computers")
     a = ap.parse_args()
     srv = Server(("0.0.0.0" if a.lan else "127.0.0.1", a.port), Handler)
-    print(f"Holdfast is running at http://localhost:{a.port}/", flush=True)
+    print(f"The games are running at http://localhost:{a.port}/", flush=True)
     if a.lan and lan_address():
         print(f"Other computers on your network: http://{lan_address()}:{a.port}/", flush=True)
     try:

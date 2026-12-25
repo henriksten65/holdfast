@@ -1,30 +1,31 @@
-<!DOCTYPE html><pre id="out"></pre><script src="/engine.js"></script><script src="/ai.js"></script><script>
-// Random games for the Python rules to replay, plus strength matches for the AI
-const games = [];
-for (let g = 0; g < 150; g++) {
-  let s = Engine.start(); const log = [], turns = [];
-  const setup = Engine.randomSetup();
-  while (!s.over) {
-    let m;
-    if (s.ply < 49) m = setup[s.ply];
-    else {
-      const all = [];
-      s.stacks.forEach((x, i) => { if (x && Engine.top(x) === s.turn) for (const j of Engine.targets(s.stacks, i)) all.push([i, j]); });
-      m = all[Math.random() * all.length | 0];
+<!DOCTYPE html><pre id="out"></pre><script>
+// Random games for the Python rules to replay, plus strength matches between the computer levels
+const kind = location.search.slice(1), load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+(async () => {
+  for (const f of ['shared/hex.js', kind + '/rules.js', kind + '/ai.js', 'shared/search.js']) await load('/' + f);
+  const games = [];
+  for (let g = 0; g < 60; g++) {
+    const opt = g % 2 === 0; let s = Rules.start(opt); const log = [], seen = [];
+    for (const m of kind === 'dryft' ? Rules.opening(true) : []) { s = Rules.apply(s, m); log.push(m); seen.push([s.turn, s.over, Rules.moves(s).length]); }
+    while (!s.over && log.length < 600) {
+      const all = Rules.moves(s);
+      if (!all.length) throw new Error(kind + ' has no moves but is not over');
+      const m = all[Math.random() * all.length | 0];
+      s = Rules.apply(s, m); log.push(m); seen.push([s.turn, s.over, Rules.moves(s).length]);
     }
-    s = Engine.apply(s, m); log.push(m); turns.push(s.turn);
+    games.push({ opt, log, seen, winner: s.winner, board: kind === 'dryft' ? [s.stacks] : kind === 'whyrl' ? [s.r, s.m] : [s.b] });
   }
-  games.push({ log, turns, stacks: s.stacks });
-}
-const wins = {};
-for (const [a, b, n] of [['medium', 'easy', 10], ['hard', 'medium', 6]]) {
-  let w = 0;
-  for (let g = 0; g < n; g++) {
-    let s = Engine.start(); const side = g % 2 ? 'b' : 'w';
-    while (!s.over) s = Engine.apply(s, AI.choose(s, s.turn === side ? a : b, 60));
-    const p = Engine.score(s), o = Engine.other(side); w += p[side] > p[o] ? 1 : p[side] === p[o] ? .5 : 0;
+  const wins = {};
+  for (const [a, b, n] of [['medium', 'easy', 8], ['hard', 'medium', 6]]) {
+    let w = 0;
+    for (let g = 0; g < n; g++) {
+      const side = g % 2 ? 'b' : 'w'; let s = Rules.start(true), k = 0;
+      for (const m of Rules.opening(true)) s = Rules.apply(s, m);
+      while (!s.over && k++ < 400) s = Rules.apply(s, Search.choose(s, s.turn === side ? a : b, 100));
+      w += s.winner === side ? 1 : s.winner ? 0 : .5;
+    }
+    wins[a + ' v ' + b] = w + '/' + n;
   }
-  wins[a + ' v ' + b] = w + '/' + n;
-}
-out.textContent = JSON.stringify({ games, wins }); fetch('/report', { method: 'POST', body: out.textContent });
+  return JSON.stringify({ games, wins });
+})().catch(e => 'FAIL ' + e.stack).then(t => fetch('/report', { method: 'POST', body: t }));
 </script>

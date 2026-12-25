@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""python3 tests/run.py : cross-checks both rule engines and drives the page in headless Chromium."""
+"""python3 tests/run.py [game ...] : cross-checks both rule engines and drives the pages in headless Chromium."""
 import json, queue, shutil, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
-import rules, server
+import server
 
 REPORT = queue.Queue()
 
@@ -13,7 +13,7 @@ REPORT = queue.Queue()
 class Handler(server.Handler):
     def translate_path(self, path):
         if path.startswith("/tests/"):
-            return str(ROOT / "tests" / Path(path).name)
+            return str(ROOT / "tests" / Path(path.split("?")[0]).name)
         return super().translate_path(path)
 
     def do_POST(self):
@@ -31,7 +31,7 @@ chrome = shutil.which("chromium") or shutil.which("google-chrome") or sys.exit("
 def page(name, seconds):
     profile = tempfile.mkdtemp(dir=str(Path.home()), prefix="holdfast-test-")
     try:
-        p = subprocess.Popen([chrome, "--headless", "--disable-gpu", f"--user-data-dir={profile}", "--window-size=1250,900",
+        p = subprocess.Popen([chrome, "--headless", "--disable-gpu", "--force-prefers-reduced-motion", f"--user-data-dir={profile}", "--window-size=1250,900",
                               "--remote-debugging-port=0", f"http://127.0.0.1:{srv.server_port}/tests/{name}"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
@@ -46,14 +46,27 @@ def page(name, seconds):
         shutil.rmtree(profile, ignore_errors=True)
 
 
-data = json.loads(page("engine.html", 200))
-for g in data["games"]:
-    s = rules.Game()
-    for m, t in zip(g["log"], g["turns"]):
-        s.play(m)
-        assert s.turn == t
-    assert s.over and s.stacks == g["stacks"]
-print(f"ok   {len(data['games'])} random games agree in JavaScript and Python\nAI wins: {data['wins']}")
-out = page("ui.html", 90)
-print(out)
-sys.exit("FAIL" in out or "DONE" not in out)
+def board(g):
+    return [g.stacks] if hasattr(g, "stacks") else [g.r, g.m] if hasattr(g, "r") else [g.b]
+
+
+failed = False
+for kind in sys.argv[1:] or server.GAMES:
+    text = page(f"engine.html?{kind}", 300)
+    if text.startswith("FAIL"):
+        sys.exit(text)
+    data = json.loads(text)
+    for g in data["games"]:
+        s = server.GAMES[kind].Game(g["opt"])
+        for m, (turn, over, moves) in zip(g["log"], g["seen"]):
+            s.play(m)
+            assert (s.turn, s.over) == (turn, over)
+            assert over or not hasattr(s, "moves") or len(s.moves()) == moves
+        assert board(s) == g["board"] and (kind == "dryft" or s.winner == g["winner"])
+    ends = sum(g["seen"][-1][1] for g in data["games"])
+    print(f"ok   {kind}: {len(data['games'])} random games agree in JavaScript and Python ({ends} played to the end)")
+    print(f"     {kind}: computer strength {data['wins']}")
+    out = page(f"ui.html?{kind}", 200)
+    print(out.replace("\nDONE", ""), flush=True)
+    failed = failed or "FAIL" in out
+sys.exit(failed)

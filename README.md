@@ -1,23 +1,32 @@
-# Holdfast
+# SURJ, SHOLL, DRYFT and WHYRL
 
-A two-player stacking game for the web browser: play against the computer, a friend on the same
-screen, or someone online. It plays by the rules of DVONN, Kris Burm's board game from the GIPF project.
+Four two-player strategy games for the web browser: play against the computer, a friend on the same
+screen, or someone online. They play by the rules of four board games from Kris Burm's GIPF project.
 
-This is an unofficial fan version with its own name, artwork and rules text. It is not affiliated with
-or endorsed by the makers of DVONN.
+| Game | Sounds like | Rules of | In one line |
+| --- | --- | --- | --- |
+| **SURJ** | surge | GIPF | Push pieces in from the edge and take rows of four |
+| **SHOLL** | shoal | ZÈRTZ | Place pearls and force jumps while the board shrinks |
+| **DRYFT** | drift | DVONN | Stack up, and stay connected to an anchor |
+| **WHYRL** | whirl | YINSH | Move rings, turn over markers, line up five |
 
-![The board at the start of a game](docs/screenshot.png)
+These are unofficial fan versions with their own names, artwork and rules texts. They are not affiliated
+with or endorsed by the makers of the GIPF project. The names follow the same idea as the series: one
+made-up syllable with a single vowel, always in capitals. DRYFT was called Holdfast up to v0.2.
+
+![The four games](docs/screenshot.png)
 
 ## Features
 
 - Computer opponent with three levels: easy, medium and hard
 - Online games through an invitation link, with spectators, resigning and rematches
-- Movement clues: point at (or tap) one of your pieces to see every space where it can land.
-  A piece that can't move gets a padlock and an explanation.
-- With a piece selected, point at a landing space to see which pieces would be lost
-- Start from a random board, or place all the pieces yourselves
+- Movement clues: point at (or tap) what you want to move to see every place it can go.
+  Something that can't move gets a padlock and an explanation.
+- Before you decide, you see what a move would do: pieces lost, pushed along or turned over
+- Two versions of each game, such as a short game or a random opening
 - Undo (except online), and local games are remembered between visits
 - Works with mouse, touch and keyboard (arrow keys, Enter, Escape)
+- The full rules are behind the Rules button in each game
 
 ## Run it
 
@@ -27,7 +36,7 @@ You need Python 3.6 or later, and nothing else.
     python3 server.py --lan        # also other computers on your network
     python3 server.py --port 9000  # another port
 
-You can also open `static/index.html` directly as a file, but then without online games.
+You can also open `index.html` directly as a file, but then without online games.
 
 ## Let others reach the server
 
@@ -44,7 +53,7 @@ address that your opponent can also use, not `localhost`, before you create an o
 ### From the internet, with port forwarding at home
 
 1. Get the server working on your own network first, as above. `--lan` is needed here too.
-2. In your router, give the computer that runs Holdfast a fixed local address (often called DHCP
+2. In your router, give the computer that runs the server a fixed local address (often called DHCP
    reservation or static lease), so that the rule keeps pointing at the right computer.
 3. Add a port forwarding rule (sometimes called virtual server or NAT rule):
 
@@ -52,7 +61,7 @@ address that your opponent can also use, not `localhost`, before you create an o
    | --- | --- |
    | Protocol | TCP |
    | External port | 8000 |
-   | Internal address | the computer running Holdfast, such as `192.168.1.50` |
+   | Internal address | the computer running the server, such as `192.168.1.50` |
    | Internal port | 8000 |
 
 4. Find your public IP address, which is usually shown on the router's status page.
@@ -85,35 +94,26 @@ allow that.
 Online games live in the server's memory. They are lost when it restarts, and games idle for
 24 hours are removed when somebody creates a new one.
 
-## Rules in short
-
-1. White and Black take turns filling the 49 spaces: first the three red anchors, then 23 pieces each.
-2. Then you take turns moving a stack with your piece on top, in a straight line, exactly as many
-   spaces as the stack has pieces. It must land on another piece or stack. A stack with neighbours
-   on all six sides can't move, and neither can a lone red anchor.
-3. Pieces no longer connected to a red anchor are removed after each move.
-4. When nobody can move, whoever has the most pieces in the stacks they control wins.
-
-The full version is behind the Rules button in the game.
-
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `static/engine.js` | Rules |
-| `static/ai.js` | Computer opponent (alpha-beta search) |
-| `static/app.js`, `index.html`, `style.css` | Interface |
+| `surj/`, `sholl/`, `dryft/`, `whyrl/` | One folder per game |
+| `*/rules.js`, `*/rules.py` | The rules, for the page and for the server, which checks every online move |
+| `*/ai.js` | How the computer judges a position (DRYFT has its own search) |
+| `*/view.js`, `*/index.html` | The board, the hints and the rules text |
+| `shared/` | What the games have in common: interface, artwork, search and hexagonal grids |
 | `server.py` | Web server and online games |
-| `rules.py` | The same rules in Python, used to check every online move |
 | `tests/` | Tests |
 
 ## Tests
 
-    python3 tests/run.py
+    python3 tests/run.py          # all games
+    python3 tests/run.py whyrl    # one game
 
 This needs Chromium or Chrome. It replays random games in both rule engines and compares them, lets the
-computer levels play each other, and plays through the real page, including an online game.
+computer levels play each other, and plays through the real pages, including online games.
 
 ## License
 
-[MIT](LICENSE). It covers the code and artwork in this repository, not the DVONN name or the original game.
+[MIT](LICENSE). It covers the code and artwork in this repository, not the names or the original games.

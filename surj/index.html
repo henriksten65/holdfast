@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SURJ</title>
+<meta name="description" content="Push rows of pieces in from the shore and take rows of four. A two-player game by the rules of GIPF.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body>
+<template id="rules-text">
+  <p><b>Goal.</b> Make your opponent run out of pieces to play. In the standard version you also win by taking all of their crested pieces off the board.</p>
+  <h3>Pushing in</h3>
+  <p>Both players start with 12 pieces in reserve and three on the board. White starts. On your turn, take one piece from your reserve, put it on a point at the edge, and push it onto the board along a line. If the first space is taken, everything ahead of it moves one space along, up to the first gap. You can’t push along a line that is completely full.</p>
+  <h3>Rows of four</h3>
+  <p>When four pieces of one colour are next to each other on a line, that colour’s player has to take the row off. Every piece that directly continues the row, whatever its colour, goes with it.</p>
+  <ul>
+    <li>Your own pieces go back to your reserve.</li>
+    <li>Your opponent’s pieces are out of the game.</li>
+    <li>If rows cross, you choose which one to take. Whoever made the move takes their rows first.</li>
+  </ul>
+  <h3>Crested pieces</h3>
+  <p>In the standard version your three starting pieces are crested: two pieces in one, with a red anemone on top. When one is part of a row you take, you may leave it on the board. If you take off your own, it returns to your reserve as two ordinary pieces. Lose all three and you lose the game.</p>
+  <h3>The end</h3>
+  <p>If it is your turn and your reserve is empty, you lose.</p>
+  <h3>Reading the board</h3>
+  <p>Point at a point on the edge, or tap it, to see the directions you can push in. Then point at a direction to see which pieces will move. A padlock means that every line from there is full.</p>
+</template>
+<script src="../shared/hex.js"></script>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="../shared/art.js"></script>
+<script src="view.js"></script>
+<script src="../shared/search.js"></script>
+<script src="../shared/shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DRYFT</title>
+<meta name="description" content="Stack your pieces and stay connected to an anchor, or drift away. A two-player game by the rules of DVONN.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body>
+<template id="rules-text">
+  <p><b>Goal.</b> Finish with more pieces in the stacks you control than your opponent. Whoever’s piece is on top controls the whole stack.</p>
+  <h3>1. Filling the board</h3>
+  <p>White starts. You take turns to put one piece on any empty space: first the three red anchors, then your own 23 pieces, until all 49 spaces are full. “Random board” does this for you.</p>
+  <h3>2. Stacking</h3>
+  <p>White starts again. On your turn, move one stack that you control:</p>
+  <ul>
+    <li>It moves in a straight line, in one of six directions, <b>exactly as many spaces as it has pieces</b>.</li>
+    <li>It must land on another piece or stack, of any colour. Gaps and pieces along the way are jumped over.</li>
+    <li>A stack with neighbours on all six sides is hemmed in and can’t move.</li>
+    <li>A lone red anchor can’t move, but once you have stacked on top of it, you carry it along.</li>
+  </ul>
+  <h3>3. Hold on to an anchor</h3>
+  <p>After every move, all pieces that aren’t connected to a red anchor through a chain of neighbours drift away and are out of the game.</p>
+  <h3>The end</h3>
+  <p>If you can’t move, you pass. When neither player can move, count the pieces in your stacks.</p>
+  <h3>Reading the board</h3>
+  <p>Point at one of your pieces, or tap it, to see where it can go. A padlock means that it can’t move. With a piece selected, point at a landing space to see which pieces would drift away. The number is the height of a stack, and a red dot means that it carries an anchor.</p>
+</template>
+<script src="../shared/hex.js"></script>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="../shared/art.js"></script>
+<script src="view.js"></script>
+<script src="../shared/search.js"></script>
+<script src="../shared/shell.js"></script>
+</body>
+</html>
