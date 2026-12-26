@@ -1,0 +1,65 @@
+<!DOCTYPE html><iframe id="f" style="width:1200px;height:760px;border:0"></iframe><script>
+// TYD with running sand: the clock, missed turns and pauses in a local game, and an online game on the server's clock.
+// time.html?2 is the calm speed and ?3 the fast one; add &whole for a whole game against the computer there too
+const OPT = +(location.search[1] || 1), L = [0, 15000, 30000, 10000][OPT], SAND = [0, 180000, 360000, 120000][OPT], WHOLE = OPT === 1 || location.search.includes('whole');
+const log = [], ok = (n, v, x = '') => log.push((v ? 'ok   ' : 'FAIL ') + 'tyd: ' + n + ' ' + x), wait = t => new Promise(r => setTimeout(r, t));
+const until = async (fn, t = 8000) => { const e = Date.now() + t; while (Date.now() < e) { if (fn()) return true; await wait(20); } return false; };
+const post = (a, d) => fetch('/api/' + a, { method: 'POST', body: JSON.stringify(d) }).then(async r => ({ status: r.status, ...await r.json() }));
+const W = () => f.contentWindow, $ = i => f.contentDocument.getElementById(i), S = () => W().shell.state, now = () => W().shell.now, J = JSON.stringify;
+const click = i => f.contentDocument.querySelector(`.cell[data-i="${i}"]`).dispatchEvent(new (W().MouseEvent)('click', { bubbles: true }));
+const start = async mode => { $('new-open').click(); for (const q of [`[name=mode][value=${mode}]`, `[name=opt][value="${OPT}"]`, '[name=colour][value=w]']) f.contentDocument.querySelector(q).click(); await wait(30); $('go').click(); await wait(80); };
+(async () => { try {
+  localStorage.clear(); f.src = '/tyd/'; await new Promise(r => { f.onload = r; }); await until(() => W().shell?.state);
+  W().addEventListener('error', e => ok('no page error', false, e.message)); W().addEventListener('unhandledrejection', e => ok('no page error', false, e.reason?.stack));
+  const R = W().eval('Rules'), any = (s, t) => { const a = R.moves(s, t + 1500); return a[Math.random() * a.length | 0]; };
+  const play = async () => { const s = S(); for (const i of any(s, now())) click(i); return until(() => S().ply > s.ply && !$('air').children.length); };
+  // same screen
+  await start('hot'); await wait(300); ok('clock waits for the first move', now() === 0);
+  await play(); await wait(300); const a = now(); ok('clock runs after it', a > 200 && a < 2500, a);
+  $('rules-open').click(); await wait(250); const b = now(); await wait(500); ok('clock stops while a window is open', now() - b < 30, now() - b); $('rules').close();
+  let s = S(); W().shell.time = s.t + L - 1000; await wait(300); ok('time left is shown', / s left/.test($('p-b').textContent), $('p-b').textContent);
+  W().shell.time = s.t + L; ok('missed turn', await until(() => S().turn === 'w' && S().bonus === 'w' && S().late === 'b'), $('status').textContent);
+  await play(); ok('extra ring', S().phase === 'extra' && S().turn === 'w', $('hint').textContent); await play(); ok('turn goes on', S().phase === 'move' && S().turn === 'b' && S().left.w === 29);
+  for (let k = 0; k < 6; k++) { W().shell.time = now() + L * .6; await play(); }
+  s = S(); const g = s.h.findIndex((c, i) => c && s.d[i] > s.t + L * 1.3); W().shell.time = s.t + L * .6; await wait(300);
+  const shows = f.contentDocument.querySelector(`.cell[data-i="${g}"] .piece text`)?.textContent; ok('seconds on the glass', Math.abs(shows - (s.d[g] - now()) / 1000) < 1.6, shows);
+  const saved = S(); f.contentWindow.location.reload(); await new Promise(r => { f.onload = r; }); await until(() => W().shell?.state); ok('reload keeps the game', J(S()) === J(saved) && now() - saved.t < 1500);
+  $('undo').click(); ok('undo', S().ply === saved.ply - 1);
+  // however late it starts to think, the computer must not plan to move after the time is up
+  const C = W().eval('Search'), late = []; let mid = R.start(OPT);
+  for (let k = 0; k < 12; k++) { const t = k ? mid.t + L / 5 : 0; mid = R.step(mid, [...any(mid, t), t]); }
+  for (const level of [1, 5, 8]) for (const used of [0, L * .6, L - 2000, L - 1000, L - 100]) { const m = C.choose(mid, level, 200, mid.t + used), t = m[m.length - 1]; if (!R.legal(mid, m) || t < mid.t + used || t >= mid.t + L) late.push([level, used, t - mid.t]); }
+  ok('the computer plans to move in time', !late.length, J(late));
+  // against the computer
+  if (WHOLE) {
+  await start('ai'); let missed = 0, stuck = 0, last = -1, seen = 0; const from = Date.now(), slow = []; // a whole game, with the clock hurried along
+  for (const e = Date.now() + 60000 + L * 4; !S().over && Date.now() < e;) {
+    s = S(); if (s.ply !== last) { last = s.ply; if (s.late === 'b') { missed++; slow.push(`missed step ${s.ply} after ${Date.now() - stuck} ms, clock ${s.t - seen}`); } stuck = Date.now(); seen = s.t; }
+    if (Date.now() - stuck > 8000) break;
+    if (W().shell.ready) { if (s.ply) W().shell.time = now() + Math.random() * L * .8; await wait(20); if (W().shell.ready) await play(); } else { if (!$('air').children.length) W().shell.time = Math.max(now(), Math.min(now() + 300, S().t + L * .7)); await wait(60); }
+  }
+  ok('whole game against the computer', S().over && !missed && $('notice').textContent.includes('Play again'), `${S().ply} steps in ${Date.now() - from} ms, last ${Date.now() - stuck} ms ago, ${slow.join('; ')} ${$('status').textContent}`);
+  }
+  // online
+  await start('net'); await until(() => $('invite-link')); const id = W().location.hash.slice(3), j = await post('join', { id }); await until(() => W().shell.ready);
+  await play(); let v = j, same = true;
+  const get = async () => (await (await fetch('/api/state?id=' + id)).json()).game, send = m => post('move', { id, token: j.token, round: 1, ply: v.log.length, move: m });
+  for (let k = 0; k < 8; k++) {
+    s = S(); v = await get(); same = same && J(v.log.length) === J(s.ply);
+    if (s.turn === 'b') { const early = await send([R.TICK]), forged = await send([...any(s, v.now), 5]); same = same && early.status === 409 && forged.status === 409; await wait(60); const r = await send(any(s, v.now)); same = same && r.status === 200 && await until(() => S().ply > s.ply); }
+    else same = same && await until(() => W().shell.ready) && await play();
+  }
+  v = await get(); let x = R.start(v.opt); for (const m of v.log) x = R.apply(x, m);
+  ok('speed of the online game', v.opt === OPT && S().limit === L && S().sand === SAND); ok('online game follows the server', same && J(x) === J(S()), J(v.log.map(m => m[m.length - 1])));
+  ok('same clock as the server', Math.abs((await get()).now - now()) < 150, (await get()).now - now());
+  // the opponent's reply is quicker than the answer to our own move
+  if (S().turn === 'b') { v = await get(); await send(any(S(), v.now)); await until(() => W().shell.ready); }
+  const real = W().fetch, begun = S().ply, hold = W(); hold.fetch = async (u, o) => { const r = await real.call(hold, u, o); if (String(u).endsWith('/move')) await wait(700); return r; };
+  const moving = play(); await until(() => false, 200); v = await get(); const reply = await send(any(v.log.reduce((x, m) => R.apply(x, m), R.start(OPT)), v.now)); await moving;
+  ok('quick reply is shown', reply.status === 200 && await until(() => S().ply === begun + 2, 3000), `${S().ply} of ${begun + 2}`); hold.fetch = real;
+  await start('net'); await until(() => $('invite-link') && !W().location.hash.includes(id)); // a new game, with plenty of sand
+  await post('join', { id: W().location.hash.slice(3) }); await until(() => W().shell.ready); await play();
+  ok('opponent who is away misses the turn', await until(() => S().late === 'b' && S().turn === 'w', L + 4000), $('status').textContent);
+} catch (e) { ok('script', false, e.stack); }
+fetch('/report', { method: 'POST', body: log.join('\n') + '\nDONE' }); })();
+</script>

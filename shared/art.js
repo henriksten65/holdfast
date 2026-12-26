@@ -38,6 +38,14 @@ const ART = (() => {
         `<g transform="scale(${r / 24})">${MARK[c]}</g>`;
     },
     line: ([a, b], [c, d], colour, w) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${colour}" stroke-width="${w}" stroke-linecap="round"/>`,
+    // An hourglass seen from above; left is the number of seconds in it, null if the sand isn't running
+    glass(c, left, all) {
+      const out = left === 0, ink = c === 'w' ? '#102a33' : '#fff', turn = 2 * Math.PI * 17;
+      const body = `<circle cx="3" cy="6" r="21" fill="#7a5a2a" opacity=".45"/><circle cy="3" r="20" fill="${SIDE[c]}"/><circle r="20" fill="${FACE[c]}"/>`;
+      if (left === null) return body + `<path d="M-8-11H8L-8 11H8Z" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/><path d="M-6 9.5L0 3L6 9.5Z" fill="#e0a83a"/>`;
+      if (out) return `<g opacity=".7">${body}<path d="M-8-8L8 8M8-8L-8 8" stroke="#d8402c" stroke-width="4.5" stroke-linecap="round"/></g>`;
+      return body + `<circle r="17" fill="none" stroke="${left <= 20 ? '#ff5d47' : '#e0a83a'}" stroke-width="4" stroke-dasharray="${(turn * left / all).toFixed(1)} 200" transform="rotate(-90)"/><text class="num" fill="${ink}" style="font-size:${left > 99 ? 15 : 17}px">${left}</text>`;
+    },
     // Straight-edged slab with rounded corners through the given points, lying in shallow water
     slab(points, width) {
       const p = points.map(a => a.join()).join(' ');
@@ -51,6 +59,7 @@ const ART = (() => {
         surj: `<path d="M-26 8H26" stroke="#5fc3c0" stroke-width="7" stroke-linecap="round"/><g transform="translate(-9 0) scale(.62)">${ART.stack('w')}</g><g transform="translate(14 0) scale(.62)">${ART.stack('ww', true)}</g>`,
         sholl: `<g fill="#f2dcae" stroke="#5fc3c0" stroke-width="3"><circle cx="-12" cy="-9" r="11"/><circle cx="12" cy="-9" r="11"/><circle cy="12" r="11"/></g><g transform="translate(-12 -9) scale(.5)">${ART.pearl('w')}</g><g transform="translate(12 -9) scale(.5)">${ART.pearl('b')}</g><g transform="translate(0 12) scale(.5)">${ART.pearl('g')}</g>`,
         dryft: `<g transform="translate(0 5) scale(.85)">${ART.stack('rbw')}</g>`,
+        tyd: `<g fill="none" stroke="#d8402c" stroke-width="5"><path d="M-22-9A24 24 0 0 1 22-9M22 9A24 24 0 0 1-22 9"/></g><g transform="scale(.85)">${ART.glass('w', null)}</g>`,
         whyrl: `<g transform="scale(1.15)">${ART.ring('w')}</g>${ART.marker('b', 8)}`,
       }[id]);
     },

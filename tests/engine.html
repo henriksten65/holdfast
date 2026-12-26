@@ -5,15 +5,16 @@ const kind = location.search.slice(1), load = src => new Promise((ok, no) => { c
   for (const f of ['shared/hex.js', kind + '/rules.js', kind + '/ai.js', 'shared/search.js']) await load('/' + f);
   const games = [];
   for (let g = 0; g < 60; g++) {
-    const opt = g % 2 === 0; let s = Rules.start(opt); const log = [], seen = [];
+    const opt = kind === 'tyd' ? [1, 0, 2, 3][g % 4] : g % 2 === 0; let s = Rules.start(opt); const log = [], seen = [];
     for (const m of kind === 'dryft' ? Rules.opening(true) : []) { s = Rules.apply(s, m); log.push(m); seen.push([s.turn, s.over, Rules.moves(s).length]); }
     while (!s.over && log.length < 600) {
-      const all = Rules.moves(s);
-      if (!all.length) throw new Error(kind + ' has no moves but is not over');
-      const m = all[Math.random() * all.length | 0];
+      // in a game with time: any time up to a bit past the limit, and sometimes a missed turn
+      const at = s.timed && s.ply ? s.t + (Math.random() * s.limit * (g % 5 ? .4 : 1.3) | 0) : 0, all = Rules.moves(s, at), late = s.timed && Rules.ticks(s, at);
+      if (!all.length && !late) throw new Error(kind + ' has no moves but is not over');
+      const what = late && (!all.length || Math.random() < .5) ? [Rules.TICK] : all[Math.random() * all.length | 0], m = s.timed ? [...what, at] : what;
       s = Rules.apply(s, m); log.push(m); seen.push([s.turn, s.over, Rules.moves(s).length]);
     }
-    games.push({ opt, log, seen, winner: s.winner, board: kind === 'dryft' ? [s.stacks] : kind === 'whyrl' ? [s.r, s.m] : [s.b] });
+    games.push({ opt, log, seen, winner: s.winner, board: kind === 'dryft' ? [s.stacks] : kind === 'whyrl' ? [s.r, s.m] : kind === 'tyd' ? [s.h, s.n, s.d] : [s.b] });
   }
   const wins = {};
   for (const [a, b, n] of [[5, 1, 8], [10, 5, 6]]) {

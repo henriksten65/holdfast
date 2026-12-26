@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TYD</title>
+<meta name="description" content="Move hourglasses and drop rings before the sand runs out. A two-player game by the rules of TAMSK.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="../shared/style.css">
+</head>
+<body>
+<template id="rules-text">
+  <p><b>Goal.</b> Have fewer rings left than your opponent when nobody can move any more. Both start with 32.</p>
+  <h3>Your turn</h3>
+  <p>White starts. Move one of your three hourglasses one step, to a neighbouring space. A ring from your supply drops down around it by itself.</p>
+  <ul>
+    <li>The space must not hold another hourglass, and it must not be full.</li>
+    <li>A space at the edge is full after one ring, the next ones in after two and three, and the middle after four. The rim shows how many rings there are and how many still fit.</li>
+    <li>An hourglass may stay on a space that its own ring has just filled, and move on from there.</li>
+    <li>If you can’t move, you pass, and your opponent goes on alone.</li>
+  </ul>
+  <h3>With running sand</h3>
+  <p>In this version every move also turns the hourglass over. The clock starts with the first move. You choose the speed when you start a new game:</p>
+  <ul>
+    <li><b>Calm:</b> a glass runs for 6 minutes, and you have 30 seconds for each turn.</li>
+    <li><b>Normal:</b> 3 minutes and 15 seconds, as in TAMSK.</li>
+    <li><b>Fast:</b> 2 minutes and 10 seconds.</li>
+  </ul>
+  <p>You can also play without time, and then this part doesn’t apply.</p>
+  <ul>
+    <li><b>Turning gives you the sand that has already run down.</b> At normal speed a glass with 150 seconds left gets only 30, and one with 30 left gets 150. So sometimes it pays to wait.</li>
+    <li>Your first three turns have to start your three glasses, one each.</li>
+    <li>A glass that has run out can’t move again. It stays where it is and is in the way.</li>
+    <li>If you don’t move in time, you miss the turn, and your opponent may drop an extra ring on any space that isn’t full after the next move. If you miss one of your first turns, one of your glasses starts anyway.</li>
+  </ul>
+  <h3>The end</h3>
+  <p>The game ends when neither player can move, or when somebody has dropped their last ring. Fewest rings left wins. If it is equal, the player whose hourglass runs longest wins; without time it is a draw.</p>
+  <h3>Reading the board</h3>
+  <p>Point at one of your hourglasses, or tap it, to see where it can go. A padlock means that it can’t move. The number is the seconds of sand left. Against the computer or on the same screen, the clock stands still while a window like this one is open.</p>
+</template>
+<script src="../shared/hex.js"></script>
+<script src="rules.js"></script>
+<script src="ai.js"></script>
+<script src="../shared/art.js"></script>
+<script src="view.js"></script>
+<script src="../shared/search.js"></script>
+<script src="../shared/shell.js"></script>
+</body>
+</html>

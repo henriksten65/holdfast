@@ -34,6 +34,7 @@ footer{padding:8px 16px 14px;text-align:center;font-size:13px;color:#cdeae8}
 .cell:focus-visible .focus{opacity:1}.focus{fill:none;stroke:#0b6477;stroke-width:3;stroke-dasharray:5 4;opacity:0}
 .piece{transition:opacity .15s}
 #cells.show .cell:not(.source):not(.target) .piece{opacity:.42}
+.tyd #cells.show .cell:not(.source):not(.target) .piece{opacity:.75}
 .cell.source .mark{stroke:var(--ink);opacity:1}
 .cell.target .mark{stroke:#d3167a;opacity:1;animation:pulse 1s ease-in-out infinite alternate}
 #cells.soft .cell.target .mark{animation:none;stroke-dasharray:7 6}
@@ -47,7 +48,7 @@ footer{padding:8px 16px 14px;text-align:center;font-size:13px;color:#cdeae8}
 .cell.turned .mark{stroke:#d3167a;stroke-width:4;stroke-dasharray:14 8;opacity:1}
 .cell.turned .piece{opacity:1!important}
 #cells.many .cell.target .mark{animation:none;stroke-width:3}
-.won{display:flex;gap:3px}.pts,.won svg{flex:none}body.sholl .player .disc{display:none}.won svg{width:36px;height:36px}.pts small{display:block;font-size:13px;font-weight:400;line-height:1.2}
+.won{display:flex;gap:3px}.pts,.won svg{flex:none}body.sholl .player .disc{display:none}.won svg{width:36px;height:36px}.player.late .sub{color:#ffb3a3;font-weight:700}.pts small{display:block;font-size:13px;font-weight:400;line-height:1.2}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .ghost{opacity:0}.cell.free:hover .ghost,.cell.free:focus-visible .ghost{opacity:.6}
 #lines line{stroke:#d3167a;stroke-width:5;stroke-linecap:round;stroke-dasharray:1 10;opacity:.75}
@@ -66,14 +67,14 @@ fieldset{border:0;padding:0;margin:0 0 16px}legend{font-weight:600;padding:0;mar
 #f-level .pick{display:grid;grid-template-columns:repeat(10,1fr);gap:6px}#f-level span{padding:6px 0}
 .row{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
 dialog button{background:#ecd9ae}dialog button:hover{background:#e0c98f}dialog button.main{background:#d8402c;color:#fff}dialog button.main:hover{background:#b93120}
-#setup-note{min-height:24px}#setup{scroll-padding-bottom:80px}#setup .row{position:sticky;bottom:-14px;margin:6px 0 -14px;padding:10px 0 14px;background:#fff6e0}
+#setup-note{min-height:24px}#setup{scroll-padding-bottom:80px}#setup .row{position:sticky;bottom:-14px;margin:6px 0 -14px;padding:10px 0 14px;background:#fff6e0;box-shadow:0 14px #fff6e0}
 @media(max-width:480px){#f-level .pick{grid-template-columns:repeat(5,1fr)}}
 @media(max-width:639px){#board{order:1}#notice{order:0}footer{margin-top:8px}h1{font-size:32px}nav button{padding:8px 13px}.player{padding:6px 10px;gap:8px}.player b{font-size:15px}.pts{font-size:28px}.disc{width:26px;height:26px}.won{gap:1px}.won svg{width:24px;height:24px}.whyrl .player .disc{display:none}#status{font-size:18px}main{justify-content:flex-start}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 .hub main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:18px;align-content:center;padding-block:10px 24px}
 .hub main a{display:flex;align-items:center;gap:22px;padding:24px;border-radius:32px;text-decoration:none;background:#f2dcae;color:var(--ink);transition:transform .15s}
-.hub main a:hover{transform:translateY(-4px)}.hub .sholl{background:#a9e4d8}.hub .dryft{background:#ffb3a3}.hub .whyrl{background:#8fd0dc}
+.hub main a:hover{transform:translateY(-4px)}.hub .sholl{background:#a9e4d8}.hub .dryft{background:#ffb3a3}.hub .whyrl{background:#8fd0dc}.hub .tyd{background:#ffe08a}.hub main a:last-child:nth-child(odd){grid-column:1/-1;justify-self:center;width:min(100%,600px)}
 .hub i{flex:none;width:clamp(96px,14vw,150px)}.hub i svg{display:block}.hub h2{margin:0;font-size:40px;letter-spacing:.03em}.hub p{margin:6px 0;font-size:17px}.hub small{font-size:14px}
 @media(max-width:480px){.hub main a{gap:14px;padding:16px}.hub h2{font-size:32px}}
-@media(max-width:639px){.pts small{width:min-content}.surj .player{padding:6px 16px;gap:6px}.surj .player .disc{width:20px;height:20px}}
+@media(max-width:639px){.pts small{width:min-content}:is(.surj,.tyd) .player{padding:6px 16px;gap:6px}:is(.surj,.tyd) .player .disc{width:20px;height:20px}}

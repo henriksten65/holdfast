@@ -1,6 +1,6 @@
 # Starts the game server with the computer. The README has the installation steps.
 [Unit]
-Description=Game server for SURJ, SHOLL, DRYFT and WHYRL
+Description=Game server for SURJ, SHOLL, DRYFT, WHYRL and TYD
 After=network.target
 
 [Service]

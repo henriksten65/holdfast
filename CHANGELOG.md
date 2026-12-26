@@ -1,5 +1,11 @@
 # Changes
 
+## v0.7 (2026-12-26)
+
+- **New game: TYD**, by the rules of TAMSK. Move hourglasses and drop rings, at three speeds or without time,
+  against the computer, on the same screen or online.
+- The Rules window opened at the bottom of the text on small screens.
+
 ## v0.6 (2026-12-26)
 
 - The computer's strength now goes from 1 to 10 instead of easy, medium and hard. The steps were tuned with

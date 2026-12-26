@@ -34,6 +34,7 @@ const load = src => new Promise(r => { const s = document.createElement('script'
   };
   await until(() => w.shell.ready);
   // a few turns against the computer
+  if (kind === 'tyd') await start('ai', '0');
   let good = true, played = 0;
   for (let k = 0; k < 14 && !S().over; k++) {
     if (!await until(() => (w.shell.ready && !auto(S())) || S().over)) { ok('computer answers', false, J(S())); break; }
@@ -54,7 +55,7 @@ const load = src => new Promise(r => { const s = document.createElement('script'
   }
   ok('same-screen game follows the rules', same, `${s.ply} steps, over: ${s.over}, ${$('status').textContent}`);
   // online, both sides
-  d.querySelector('[name=colour][value=w]').click(); await start('net', '1');
+  d.querySelector('[name=colour][value=w]').click(); await start('net', kind === 'tyd' ? '0' : '1'); // time.html plays TYD with time
   ok('invitation', await until(() => $('invite-link')));
   const id = w.location.hash.slice(3), j = await post('join', { id });
   ok('opponent joins', j.colour === 'b' && j.game.kind === kind);

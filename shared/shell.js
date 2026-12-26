@@ -1,4 +1,4 @@
-// The interface all four games share: board, clues, computer and online play.
+// The interface all games share: board, clues, computer and online play.
 // Each game supplies Rules (rules.js), Brain (ai.js) and Game (view.js).
 {
 const $ = id => document.getElementById(id);
@@ -26,7 +26,7 @@ document.body.insertAdjacentHTML('afterbegin', `
   ${[['mode', 'Opponent', [['ai', 'Computer'], ['hot', 'Same screen'], ['net', 'Online']]],
     ['level', 'Computer’s strength (10 is strongest)', Array.from({ length: 10 }, (_, k) => [`${k + 1}`, k + 1])],
     ['colour', 'You play', [['w', `${NAME.w} (starts)`], ['b', NAME.b], ['x', 'Random']]],
-    ['opt', Game.opt.label, [['1', Game.opt.yes], ['0', Game.opt.no]]]].map(([n, label, list]) =>
+    ['opt', Game.opt.label, Game.opt.list || [['1', Game.opt.yes], ['0', Game.opt.no]]]].map(([n, label, list]) =>
       `<fieldset id="f-${n}"><legend>${label}</legend><div class="pick">${list.map(([v, t]) =>
         `<label><input type="radio" name="${n}" value="${v}"${v === { mode: 'ai', level: '5', colour: 'w', opt: '1' }[n] ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join('')}
   <p id="setup-note"></p>
@@ -36,10 +36,17 @@ document.body.insertAdjacentHTML('afterbegin', `
   <form method="dialog" class="row"><button class="main">Close</button></form></dialog>`);
 
 // game: { mode: 'ai'|'hot'|'net', human, level, opt, log, states, net... }
+// In a game with time: game.time is the time of a local game, game.skew the difference to the server's clock
 let game = null, selected = null, pointed = null, busy = false, sending = false, tall = null, aiJob = 0, epoch = 0;
 const state = () => game.states[game.states.length - 1];
 const finished = () => state().over || !!game.resigned;
 // The player whose pieces give movement clues for this viewer
+// Milliseconds since the first move, for games where time counts
+function now() {
+  const s = state();
+  if (!s.timed || !game.log.length || finished()) return s.t;
+  return Math.max(s.t, Math.round(game.mode === 'net' ? performance.now() + game.skew : game.time));
+}
 const mine = () => game.mode === 'hot' ? state().turn : game.human;
 const myTurn = () => !busy && !sending && !finished() && state().turn === mine() && (game.mode !== 'net' || (game.ready && !game.gone));
 
@@ -66,8 +73,8 @@ function fill(g, part, html) { if (g['_' + part] !== html) { g.querySelector('.'
 function options() {
   const s = state(), me = mine();
   if (!me || finished()) return [];
-  if (s.turn === me) return Rules.moves(s);
-  return ['move', 'push', 'place'].includes(s.phase) ? Rules.moves({ ...s, turn: me }) : [];
+  if (s.turn === me) return Rules.moves(s, now());
+  return ['move', 'push', 'place'].includes(s.phase) ? Rules.moves({ ...s, turn: me }, now()) : [];
 }
 // A jumping piece that has to go on is picked up by itself
 const forced = (s, list) => s.phase === 'hop' && myTurn() ? list[0]?.[0] ?? null : null;
@@ -77,7 +84,7 @@ function lastTrail() {
   if (!n) return [];
   const who = game.states[n - 1].turn, out = [];
   for (let k = n - 1; k >= 0 && game.states[k].turn === who && n - k < 9; k--) {
-    out.push(...game.log[k]);
+    out.push(...bare(game.states[k], game.log[k]));
     if (['set', 'move', 'push', 'place'].includes(game.states[k].phase)) break; // the turn began here
   }
   return out;
@@ -85,6 +92,7 @@ function lastTrail() {
 
 function render() {
   if (!game || busy) return; // push() draws the result when its animation is over
+  Game.clock = now();
   const s = state(), me = mine(), on = myTurn(), list = options(), last = lastTrail();
   const single = new Set(list.filter(m => m.length === 1).map(m => m[0]));
   const starts = new Set(list.filter(m => m.length === 2).map(m => m[0]));
@@ -135,7 +143,11 @@ function renderInfo() {
     const el = $('p-' + c), you = game.mode !== 'hot' && game.human === c;
     el.classList.toggle('on', !end && s.turn === c);
     el.querySelector('.name').textContent = NAME[c];
-    el.querySelector('.sub').textContent = you ? 'You' : game.mode === 'ai' ? `Computer, level ${game.level}` : game.mode === 'net' ? (game.ready ? (game.human ? 'Opponent' : 'Player') : 'Not here yet') : '';
+    const sub = you ? 'You' : game.mode === 'ai' ? `Computer, level ${game.level}` : game.mode === 'net' ? (game.ready ? (game.human ? 'Opponent' : 'Player') : 'Not here yet') : '';
+    // Not in the status line, which screen readers read out at every change
+    const secs = !end && s.timed && game.log.length && s.turn === c ? Math.max(0, Math.ceil((s.t + s.limit - now()) / 1000)) : null;
+    el.querySelector('.sub').textContent = secs === null ? sub : `${secs} s left`;
+    el.classList.toggle('late', secs !== null && secs <= 5);
     fill(el, 'pts', Game.card(s, c));
   }
   let t;
@@ -146,7 +158,7 @@ function renderInfo() {
   else if (game.mode === 'net' && !game.ready) t = 'Waiting for your opponent';
   else {
     const who = game.mode !== 'hot' && game.human === s.turn ? 'Your turn' : game.mode === 'ai' ? 'The computer is thinking' : `${NAME[s.turn]}’s turn`;
-    t = s.passed ? `${NAME[other(s.turn)]} can’t move and passes. ${who}` : who;
+    t = s.late ? `${NAME[s.late]} missed a turn. ${who}` : s.passed ? `${NAME[other(s.turn)]} can’t move and passes. ${who}` : who;
   }
   if ($('status').textContent !== t) $('status').textContent = t;
   $('undo').hidden = game.mode === 'net';
@@ -179,11 +191,11 @@ function renderNotice(end) {
   if (kind === 'offer') box.append('Your opponent wants a rematch.', button('Accept', () => send('rematch')));
   if (kind === 'asked') box.append('Waiting for your opponent to accept the rematch.');
 }
-let flashTimer;
+let flashTimer, flashed = '';
 function flash(text) { // short message in place of the hint
-  $('hint').textContent = text;
+  $('hint').textContent = flashed = text;
   clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => { if ($('hint').textContent === text) render(); }, 5000);
+  flashTimer = setTimeout(() => { flashed = ''; if ($('hint').textContent === text) render(); }, 5000);
 }
 
 /* ---------- playing a step ---------- */
@@ -226,6 +238,17 @@ async function push(m) {
 }
 async function humanMove(m) {
   const g = game, ply = g.log.length, mark = epoch;
+  if (state().timed) {
+    if (g.mode !== 'net') { m = [...m, now()]; if (!Rules.legal(state(), m)) return render(); } // the sand ran out just now
+    else { // the server's clock decides, so wait for its answer
+      sending = true; selected = null; render();
+      const d = await post('move', { id: g.id, token: g.token, round: g.round, ply, move: m }).catch(e => e);
+      if (mark !== epoch) return;
+      sending = false;
+      if (d.game) { receive(d.game); render(); } else { render(); flash(d.message); drain(); }
+      return;
+    }
+  }
   if (g.mode !== 'net') { if (await push(m)) next(); return; }
   sending = true;
   const sent = post('move', { id: g.id, token: g.token, round: g.round, ply, move: m }).then(() => null, e => e);
@@ -250,12 +273,43 @@ let worker = null;
 try { if (location.protocol !== 'file:') { worker = new Worker('../shared/worker.js?' + Game.id); worker.onerror = () => { worker = null; next(); }; } } catch { worker = null; }
 function think() {
   const id = ++aiJob, s = state(), began = Date.now(), pause = calm.matches ? 60 : s.phase === 'set' ? 250 : 600;
-  const got = move => setTimeout(async () => { if (id === aiJob && await push(move)) next(); }, Math.max(0, pause - (Date.now() - began)));
+  const got = (move, wait) => setTimeout(async () => {
+    if (id !== aiJob) return;
+    if (s.timed) {
+      if (game.log.length && now() < move[move.length - 1]) return got(move, 100); // it chose to wait
+      move = [...bare(s, move), now()];
+      if (!Rules.legal(state(), move)) { if (!Rules.ticks(state(), now())) think(); return; }
+    }
+    if (await push(move)) next();
+  }, wait ?? Math.max(0, pause - (Date.now() - began)));
   if (worker) {
     worker.onmessage = e => { if (e.data.id === aiJob) got(e.data.move); };
-    worker.postMessage({ id, state: s, level: game.level });
-  } else setTimeout(() => { if (id === aiJob) got(Search.choose(s, game.level)); }, 60);
+    worker.postMessage({ id, state: s, level: game.level, now: now() });
+  } else setTimeout(() => { if (id === aiJob) got(Search.choose(s, game.level, 0, now())); }, 60);
 }
+
+// The clock of games with time. A local game stands still while the page is hidden or a window is open
+let ticked = 0, shown = 0;
+setInterval(() => {
+  const at = performance.now(), passed = Math.min(1000, at - ticked);
+  ticked = at;
+  if (!game || !state().timed || !game.log.length || finished()) return;
+  const net = game.mode === 'net';
+  if (!net && !document.hidden && !document.querySelector('dialog[open]')) game.time += passed;
+  if (busy || sending || game.gone) return;
+  if (!net && Rules.ticks(state(), now())) { aiJob++; push([Rules.TICK, now()]).then(ok => { if (ok) next(); }); return; }
+  // Online either player's page reports it, a moment later so that a move on its way still counts
+  if (net && game.human && game.ready && at > (game.asked || 0) && Rules.ticks(state(), now() - 500)) {
+    const g = game;
+    g.asked = at + 2000;
+    post('move', { id: g.id, token: g.token, round: g.round, ply: g.log.length, move: [Rules.TICK] }).then(d => { if (g === game) receive(d.game); }, () => { });
+  }
+  if (Math.floor(now() / 500) === shown) return;
+  shown = Math.floor(now() / 500);
+  const kept = $('hint').textContent === flashed ? flashed : null;
+  render();
+  if (kept) $('hint').textContent = kept;
+}, 100);
 
 // Undo goes back to this viewer's previous decision; a dealt opening stays put
 function undoLength() {
@@ -306,6 +360,7 @@ function load(g, log) {
   epoch++; aiJob++; busy = sending = false; selected = null;
   g.log = []; g.states = [Rules.start(g.opt)];
   for (const m of log) { g.states.push(Rules.apply(g.states[g.states.length - 1], m)); g.log.push(m); }
+  g.time = g.states[g.states.length - 1].t || 0;
   game = g; $('air').replaceChildren(); $('notice').dataset.kind = '-';
   render();
 }
@@ -333,16 +388,17 @@ function formChanged() {
   const mode = form.elements.mode.value;
   $('f-level').hidden = mode !== 'ai'; $('f-colour').hidden = mode === 'hot';
   $('go').disabled = mode === 'net' && !online;
-  $('setup-note').textContent = mode === 'hot' ? 'You share this screen and take turns.' : mode === 'net' ? (online ? 'You get a link to send to your opponent.' : 'Online games need the server. See the README.') : '';
+  const about = mode === 'hot' ? 'You share this screen and take turns.' : mode === 'net' ? (online ? 'You get a link to send to your opponent.' : 'Online games need the server. See the README.') : '';
+  $('setup-note').textContent = [Game.opt.notes?.[form.elements.opt.value], about].filter(Boolean).join(' ');
 }
 form.addEventListener('change', formChanged);
 $('new-open').onclick = () => { formChanged(); $('setup').showModal(); };
 $('setup-cancel').onclick = () => $('setup').close('');
-$('rules-open').onclick = () => $('rules').showModal();
+$('rules-open').onclick = () => { $('rules').showModal(); $('rules').scrollTop = 0; };
 $('setup').addEventListener('close', async () => {
   if ($('setup').returnValue !== 'go') return;
   $('setup').returnValue = '';
-  const f = form.elements, mode = f.mode.value, opt = f.opt.value === '1', c = f.colour.value;
+  const f = form.elements, mode = f.mode.value, opt = Game.opt.list ? +f.opt.value : f.opt.value === '1', c = f.colour.value;
   store.set('setup', { mode, level: f.level.value, colour: c, opt: f.opt.value });
   if (mode !== 'net') return local({ mode, human: mode === 'ai' ? (c === 'x' ? 'wb'[Math.random() * 2 | 0] : c) : null, level: f.level.value, opt });
   try {
@@ -376,7 +432,7 @@ function enter(d) {
   if (d.game.kind !== Game.id) return location.replace(`../${d.game.kind}/#g=${d.game.id}`);
   stopNet();
   history.replaceState(null, '', '#g=' + d.game.id);
-  const g = { mode: 'net', id: d.game.id, token: d.token, human: d.colour, opt: d.game.opt };
+  const g = { mode: 'net', id: d.game.id, token: d.token, human: d.colour, opt: d.game.opt, skew: d.game.now - performance.now() };
   Object.assign(g, facts(d.game));
   load(g, d.game.log); next();
   listen(g, d.game.version);
@@ -399,7 +455,7 @@ async function listen(g, since) {
   }
 }
 // Answers can overtake each other; an older one must not bring back an old position
-function receive(v) { if (!inbox || v.version >= inbox.version) { inbox = v; drain(); } }
+function receive(v) { if (game.mode === 'net' && v.id === game.id) game.skew = v.now - performance.now(); if (!inbox || v.version >= inbox.version) inbox = v; drain(); }
 // Bring the board up to the newest state from the server, one move at a time
 async function drain() {
   if (busy || sending || !inbox || game.mode !== 'net') return;
@@ -469,6 +525,6 @@ async function boot() {
   }
   if (link) flash(link);
 }
-window.shell = { get state() { return game && state(); }, get ready() { return !!game && myTurn(); } }; // for the tests
+window.shell = { get state() { return game && state(); }, get ready() { return !!game && myTurn(); }, get now() { return now(); }, set time(t) { game.time = t; } }; // for the tests
 boot();
 }

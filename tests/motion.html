@@ -1,6 +1,6 @@
 <!DOCTYPE html><iframe id="f" style="width:1200px;height:760px;border:0"></iframe><script>
 // With animations on: the board always ends up as the rules say, also when a game is replaced halfway; plus links and reloads
-const kind = location.search.slice(1), kinds = ['surj', 'sholl', 'dryft', 'whyrl'], log = [], wait = t => new Promise(r => setTimeout(r, t));
+const kind = location.search.slice(1), kinds = ['surj', 'sholl', 'dryft', 'whyrl', 'tyd'], log = [], wait = t => new Promise(r => setTimeout(r, t));
 const ok = (n, v, x = '') => log.push((v ? 'ok   ' : 'FAIL ') + kind + ': ' + n + ' ' + x);
 const until = async (fn, t = 6000) => { const e = Date.now() + t; while (Date.now() < e) { if (fn()) return true; await wait(20); } return false; };
 const post = (a, d) => fetch('/api/' + a, { method: 'POST', body: JSON.stringify(d) }).then(r => r.json());
@@ -12,7 +12,7 @@ const drawn = () => {
   const t = f.contentDocument.createElementNS('http://www.w3.org/2000/svg', 'g'), s = S();
   return !$('air').children.length && [...f.contentDocument.querySelectorAll('.cell')].every(c => { t.innerHTML = Game().piece(s, +c.dataset.i); return t.innerHTML === c.querySelector('.piece').innerHTML; });
 };
-const start = mode => { $('new-open').click(); f.contentDocument.querySelector(`[name=mode][value=${mode}]`).click(); $('go').click(); };
+const start = mode => { $('new-open').click(); f.contentDocument.querySelector(`[name=mode][value=${mode}]`).click(); if (kind === 'tyd') f.contentDocument.querySelector('[name=opt][value="0"]').click(); $('go').click(); };
 const step = async () => { const s = S(); if (!auto(s)) for (const i of pick(s)) if (!(s.phase === 'hop' && i === Rules().moves(s)[0][0])) click(i); await until(() => S().ply > s.ply && W().shell.ready || S().over); };
 (async () => { try {
   localStorage.clear(); await open(`/${kind}/`); start('hot'); await wait(50);
@@ -69,6 +69,9 @@ const step = async () => { const s = S(); if (!auto(s)) for (const i of pick(s))
     const dropped = await hash('#g=yyyyyyyy');
     const g = await post('new', { kind, colour: 'b', opt: true }), here = '#g=' + g.game.id; await hash(here); const back = await hash('#g=xxxxxxxx');
     ok('failed links', kept === '#g=zzzzzzzz' && dropped === '' && back === here, JSON.stringify([kept, dropped, back === here])); }
+  // the Close button at the bottom gets the focus, but the text has to start at the top
+  f.style.height = '300px'; $('rules-open').click(); await wait(50);
+  ok('rules open at the top', $('rules').scrollTop === 0 && $('rules').scrollHeight > $('rules').clientHeight); $('rules').close(); f.style.height = '760px';
   // settings and games saved when there were three levels
   for (const n of ['save', 'setup']) localStorage.setItem(`surj.${kind}.${n}`, JSON.stringify({ mode: 'ai', human: 'w', level: 'easy', colour: 'w', opt: n === 'save' ? true : '1', floor: 0, log: [] }));
   await open(`/${kind}/`);

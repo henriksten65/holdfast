@@ -26,10 +26,12 @@ function shuffled(list) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+// In a game with time, a log entry ends with the time of the move
+const bare = (s, m) => s.timed ? m.slice(0, -1) : m;
 const sameMove = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 // Adds the referee to a game's own moves() and step()
 function checked(rules) {
-  rules.legal = (s, m) => !s.over && Array.isArray(m) && rules.moves(s).some(x => sameMove(x, m));
+  rules.legal = rules.legal || ((s, m) => !s.over && Array.isArray(m) && rules.moves(s).some(x => sameMove(x, m)));
   rules.apply = (s, m) => { if (!rules.legal(s, m)) throw new Error('Illegal move ' + JSON.stringify(m)); return rules.step(s, m); };
   rules.opening = rules.opening || (() => []);
   return rules;

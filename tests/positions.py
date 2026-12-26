@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from dryft import rules as dryft
 from sholl import rules as sholl
 from surj import rules as surj
+from tyd import rules as tyd
 from whyrl import rules as whyrl
 
 checks = 0
@@ -188,6 +189,75 @@ g.pool, g.out = 1, {"w": 1, "b": 2}
 g.play(g.moves()[0])
 same("whyrl out of markers", (g.over, g.winner), (True, "b"))
 
+
+
+# ---- TYD
+def tyd_board(opt=False, w=(), b=(), full=(), t=0):
+    g = tyd.Game(opt)
+    g.h, g.t, g.ply = [""] * tyd.N, t, 1
+    for c, where in (("w", w), ("b", b)):
+        for q, r, *end in where:
+            g.h[at(tyd, q, r)] = c
+            g.d[at(tyd, q, r)] = end[0] if end else 0
+    for i, (q, r) in enumerate(tyd.G.cells):
+        if not g.h[i] if full == "rest" else (q, r) in full:
+            g.n[i] = tyd.CAP[i]
+    return g
+
+
+def go(g, a, b, *t):
+    g.play([at(tyd, *a), at(tyd, *b), *t])
+
+
+g = tyd.Game(False)
+same("tyd board", (tyd.N, sorted(tyd.CAP), g.left, sum(map(bool, g.h)), len(g.moves())), (37, [1] * 18 + [2] * 12 + [3] * 6 + [4], {"w": 32, "b": 32}, 6, 9))
+same("tyd colours alternate", [g.h[at(tyd, *p)] for p in [(3, 0), (0, 3), (-3, 3), (-3, 0), (0, -3), (3, -3)]], list("wbwbwb"))
+go(g, (3, 0), (2, 0))
+same("tyd drops a ring where it lands", (g.left["w"], g.n[at(tyd, 2, 0)], g.n[at(tyd, 3, 0)], g.turn), (31, 1, 0, "b"))
+g = tyd_board(w=[(0, 0)], b=[(1, 0)], full=[(0, 1), (-1, 1)])
+same("tyd not onto a glass or a full space", len([m for m in g.moves() if m[0] == at(tyd, 0, 0)]), 3)
+g = tyd_board(w=[(0, 0)], b=[(3, 0)], full=[(3, -1), (2, 1), (2, 0)])
+go(g, (0, 0), (0, 1))
+same("tyd blocked player passes", (g.turn, g.over), ("w", False))
+g = tyd_board(w=[(3, 0)], b=[(-3, 0)], full="rest")
+g.n[at(tyd, 3, -1)], g.left = 0, {"w": 11, "b": 9}
+go(g, (3, 0), (3, -1))
+same("tyd goes on alone", (g.over, g.turn, g.moves()), (False, "w", [[at(tyd, 3, -1), at(tyd, 3, 0)]]))
+go(g, (3, -1), (3, 0))
+same("tyd ends when nobody can move, without time in a draw", (g.over, g.left, g.winner), (True, {"w": 9, "b": 9}, None))
+g = tyd.Game(True)
+go(g, (3, 0), (2, 0), 0)
+for asked, given in [(0, 0), (1, 1), (2, 2), (3, 3), (True, 1), (False, 0), (None, 0), (4, 0), (-1, 0), (1.0, 0), ("2", 0), ([], 0)]:
+    same(f"tyd speed {asked!r}", (tyd.Game.option(asked), type(tyd.Game.option(asked))), (given, int))
+same("other games", [surj.Game.option(x) for x in (True, False, 1, 2)], [True, False, False, False])
+same("tyd start of a glass", g.d[at(tyd, 2, 0)], 180000)
+go(g, (0, 3), (0, 2), 4000)
+same("tyd has to start all glasses", {m[0] for m in g.moves()}, {at(tyd, -3, 3), at(tyd, 0, -3)})
+g = tyd_board(True, w=[(0, 0, 200000)], b=[(3, 0, 300000)], t=50000)
+go(g, (0, 0), (1, 0), 60000)                              # 140 s left, so 40 s after turning
+same("tyd turning gives what had run down", g.d[at(tyd, 1, 0)], 100000)
+g = tyd_board(True, w=[(0, 0, 55000), (-3, 0, 90000)], b=[(3, 0, 300000)], t=50000)
+same("tyd dead glass", ({m[0] for m in g.moves(54999)}, {m[0] for m in g.moves(55000)}), ({at(tyd, 0, 0), at(tyd, -3, 0)}, {at(tyd, -3, 0)}))
+same("tyd time is up", (g.ticks(64999), g.ticks(65000)), (False, True))
+g.play([tyd.TICK, 65000])
+same("tyd missed turn", (g.turn, g.bonus), ("b", "b"))
+go(g, (3, 0), (2, 0), 66000)
+same("tyd extra ring", (g.turn, g.phase, len(g.moves())), ("b", "extra", 37))
+g.play([at(tyd, 0, 0), 67000])
+same("tyd extra ring dropped", (g.left["b"], g.n[at(tyd, 0, 0)], g.turn, g.phase), (30, 1, "w", "move"))
+g = tyd_board(True, w=[(0, 0, 55000)], b=[(3, 0, 300000)], t=50000)
+same("tyd no glass left", (g.ticks(54999), g.ticks(55000)), (False, True))
+g.play([tyd.TICK, 55000])
+same("tyd passing is no missed turn", (g.turn, g.bonus, g.over), ("b", None, False))
+g = tyd_board(True, w=[(3, 0, 90000)], b=[(-3, 0, 70000)], full="rest", t=50000)
+g.play([tyd.TICK, 50001])
+same("tyd equal rings: the last glass wins", (g.over, g.winner), (True, "w"))
+g = tyd.Game(True)
+go(g, (3, 0), (2, 0), 0)
+while not g.over:
+    g.play([tyd.TICK, g.t + 15000])                       # everybody has left: the sand ends the game
+same("tyd ends by itself", g.t < 300000 and min(g.d[i] for i in range(tyd.N) if g.h[i]) > 0, True)
+
 # ---- nothing appears or disappears
 random.seed(5)
 for n in range(40):
@@ -208,4 +278,12 @@ for n in range(40):
         if g.phase != "set":
             same("whyrl count", (g.pool + sum(map(bool, g.m)), *(g.r.count(c) + g.out[c] for c in "wb")), (51, 5, 5))
             same("whyrl one thing per space", any(a and b for a, b in zip(g.r, g.m)), False)
+    for g in (tyd.Game(False), tyd.Game(True)):
+        while not g.over:
+            t = g.t + random.randrange(20000 if n % 2 else 6000) if g.timed and g.ply else 0
+            if g.timed:
+                g.play([tyd.TICK, t] if g.ticks(t) else random.choice(g.moves(t)) + [t])
+            else:
+                g.play(random.choice(g.moves()))
+            same("tyd count", (sum(g.n) + sum(g.left.values()), sum(map(bool, g.h)), all(a <= b for a, b in zip(g.n, tyd.CAP))), (64, 6, True))
 print(f"ok   {checks} checks on positions and piece counts")

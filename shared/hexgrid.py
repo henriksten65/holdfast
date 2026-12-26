@@ -32,7 +32,12 @@ class Grid:
 
 class BaseGame:
     """Subclasses provide moves() and step(move)."""
-    turn, over = "w", False
+    turn, over, timed = "w", False, False
+
+    @staticmethod
+    def option(value):
+        """The version of the game asked for, made safe."""
+        return value is True
 
     @staticmethod
     def opening(opt):

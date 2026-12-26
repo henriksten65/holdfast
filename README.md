@@ -1,7 +1,7 @@
-# SURJ, SHOLL, DRYFT and WHYRL
+# SURJ, SHOLL, DRYFT, WHYRL and TYD
 
-Four two-player strategy games for the web browser: play against the computer, a friend on the same
-screen, or someone online. They play by the rules of four board games from Kris Burm's GIPF project.
+Five two-player strategy games for the web browser: play against the computer, a friend on the same
+screen, or someone online. They play by the rules of five board games from Kris Burm's GIPF project.
 
 | Game | Sounds like | Rules of | In one line |
 | --- | --- | --- | --- |
@@ -9,12 +9,13 @@ screen, or someone online. They play by the rules of four board games from Kris 
 | **SHOLL** | shoal | ZÈRTZ | Place pearls and force jumps while the board shrinks |
 | **DRYFT** | drift | DVONN | Stack up, and stay connected to an anchor |
 | **WHYRL** | whirl | YINSH | Move rings, turn over markers, line up five |
+| **TYD** | tide | TAMSK | Move hourglasses and drop rings before the sand runs out |
 
 These are unofficial fan versions with their own names, artwork and rules texts. They are not affiliated
 with or endorsed by the makers of the GIPF project. The names follow the same idea as the series: one
 made-up syllable with a single vowel, always in capitals. DRYFT was called Holdfast up to v0.2.
 
-![The four games](docs/screenshot.png)
+![The five games](docs/screenshot.png)
 
 ## Features
 
@@ -48,6 +49,10 @@ You can also open `index.html` directly as a file, but then without online games
 | 9 | 4 steps | few |
 | 10 | as far as it gets in 3.5 seconds | none |
 
+TYD has fewer moves to choose from, so there the computer looks further ahead from level 5: 3 steps at level 5
+and 7 at level 9. When you play with time it thinks for at most 1.5 seconds, and from level 4 it sometimes waits
+on purpose before it moves.
+
 A step is one action, so placing a pearl and then taking away a ring counts as two. In matches between
 neighbouring levels, the higher one won more often in every game. The highest levels are limited by time
 and play somewhat weaker on a slow phone, because the computer opponent runs in your own browser.
@@ -55,6 +60,25 @@ and play somewhat weaker on a slow phone, because the computer opponent runs in 
 When you place the pieces yourselves in DRYFT, and for the rings in WHYRL, the computer uses a rule of
 thumb instead of a search, and follows it more loosely at lower levels: in DRYFT close to a red anchor and
 next to your pieces, in WHYRL towards the middle.
+
+## Time in TYD
+
+TAMSK is played with real hourglasses, and TYD keeps the time for you. When you start
+a game you choose the speed, and in an online game it is the same for both players.
+
+| Speed | An hourglass runs for | Each turn |
+| --- | --- | --- |
+| Calm | 6 minutes | 30 seconds |
+| Normal, as in TAMSK | 3 minutes | 15 seconds |
+| Fast | 2 minutes | 10 seconds |
+| Without time | - | - |
+
+- A turned hourglass gets the sand that had run down, just like a real one, so the clock is part of the rules.
+- In TAMSK a player may turn a 15-second timer to hurry the opponent. In TYD it always runs, and a missed turn
+  gives the opponent an extra ring to drop. TAMSK lets you leave out a ring; TYD always drops it for you.
+- The rules don't say what happens when somebody has dropped all 32 rings. In TYD that player wins at once.
+- Online the server's clock counts, from when it receives a move. On the same screen or against the computer,
+  the clock stands still while the page is hidden or a window such as the rules is open.
 
 ## Let others reach the server
 
@@ -150,7 +174,7 @@ Online games live in the server's memory. They are lost when it restarts, and ga
 
 | File | Purpose |
 | --- | --- |
-| `surj/`, `sholl/`, `dryft/`, `whyrl/` | One folder per game |
+| `surj/`, `sholl/`, `dryft/`, `whyrl/`, `tyd/` | One folder per game |
 | `*/rules.js`, `*/rules.py` | The rules, for the page and for the server, which checks every online move |
 | `*/ai.js` | How the computer judges a position (DRYFT has its own search) |
 | `*/view.js`, `*/index.html` | The board, the hints and the rules text |
@@ -174,6 +198,7 @@ Online games live in the server's memory. They are lost when it restarts, and ga
 | `engine.html` | Random games give the same result in both rule engines, and how the computer levels do against each other |
 | `ui.html` | The real page: movement clues, the computer, undo, a same-screen game and an online game with a rematch |
 | `motion.html` | Animations, also when interrupted, keyboard focus, reloads, and links that are wrong or fail |
+| `time.html` | TYD with running sand: the clock, missed turns, pauses and an online game on the server's clock |
 
 ## License
 

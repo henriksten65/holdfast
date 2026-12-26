@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Web server for SURJ, SHOLL, DRYFT and WHYRL: the pages plus online games. Standard library only.
+"""Web server for SURJ, SHOLL, DRYFT, WHYRL and TYD: the pages plus online games. Standard library only.
 
     python3 server.py              only this computer
     python3 server.py --lan        anyone who can reach this computer
@@ -17,9 +17,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from shared.hexgrid import OTHER
+from tyd.rules import TICK
 
 ROOT = Path(__file__).resolve().parent
-GAMES = {g: importlib.import_module(g + ".rules") for g in ("surj", "sholl", "dryft", "whyrl")}
+GAMES = {g: importlib.import_module(g + ".rules") for g in ("surj", "sholl", "dryft", "whyrl", "tyd")}
 PUBLIC = re.compile(rf"\.|index\.html|icon\.svg|({'|'.join(GAMES)}|shared)(/[\w-]+\.(html|js|css|svg))?")
 ROOMS, CHANGED = {}, threading.Condition()
 MAX_ROOMS, MAX_AGE, MAX_LOG, WAIT = 2000, 24 * 3600, 2000, 25
@@ -40,8 +41,16 @@ class Room:
             self.play(m)
         self.touch()
 
+    def now(self):
+        """Game time in milliseconds; it starts with the first move."""
+        return int((time.monotonic() - self.began) * 1000) if self.log else 0
+
     def play(self, move):
+        if self.game.timed and isinstance(move, list):  # the server's clock decides, not the player's
+            move = move + [self.now()]
         self.game.play(move)
+        if not self.log:
+            self.began = time.monotonic()
         self.log.append(move)
 
     def touch(self):
@@ -57,7 +66,7 @@ class Room:
     def view(self):
         return {"id": self.id, "kind": self.kind, "opt": self.opt, "version": self.version, "round": self.round,
                 "log": list(self.log), "ready": len(self.seats) == 2,
-                "resigned": self.resigned, "rematch": sorted(self.rematch)}
+                "now": self.now(), "resigned": self.resigned, "rematch": sorted(self.rematch)}
 
 
 class Problem(Exception):
@@ -81,7 +90,7 @@ def api_new(d):
         del ROOMS[k]
     if len(ROOMS) >= MAX_ROOMS:
         raise Problem(503, "The server is full, try again later")
-    r = Room(d["kind"], d.get("opt") is True)
+    r = Room(d["kind"], GAMES[d["kind"]].Game.option(d.get("opt")))
     colour = d.get("colour") if d.get("colour") in ("w", "b") else secrets.choice("wb")
     token = r.seats[colour] = secrets.token_urlsafe(18)
     ROOMS[r.id] = r
@@ -108,7 +117,10 @@ def api_move(d):
     c = r.colour(d.get("token"))
     if len(r.seats) < 2:
         raise Problem(409, "Your opponent has not joined yet")
-    if r.resigned or r.round != d.get("round") or len(r.log) != d.get("ply") or r.game.turn != c:
+    if r.resigned or r.round != d.get("round") or len(r.log) != d.get("ply"):
+        raise Problem(409, "It is not your turn")
+    # Either player may point out that the time is up
+    if r.game.turn != c and not (r.game.timed and d.get("move") == [TICK]):
         raise Problem(409, "It is not your turn")
     if len(r.log) >= MAX_LOG:
         raise Problem(409, "This game has become too long")
@@ -239,7 +251,7 @@ def lan_address():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Web server for SURJ, SHOLL, DRYFT and WHYRL")
+    ap = argparse.ArgumentParser(description="Web server for SURJ, SHOLL, DRYFT, WHYRL and TYD")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--lan", action="store_true", help="accept players from other computers")
     a = ap.parse_args()

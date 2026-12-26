@@ -5,11 +5,11 @@ const Search = (() => {
   // Strength 1 to 10: how many steps to look ahead and the most time to use. The game says how random the
   // choice is at each level; those numbers come from matches between the levels.
   Brain.levels = [[1, 500], [1, 500], [1, 500], [2, 1000], [2, 1000], [2, 1000], [3, 1500], [3, 1500], [4, 2000], [30, 3500]]
-    .map(([depth, ms], k) => ({ depth, ms, noise: Brain.noise[k] }));
+    .map(([depth, ms], k) => ({ depth: Brain.depth ? Brain.depth[k] : depth, ms, noise: Brain.noise[k] }));
   let stop = 0;
   class Timeout extends Error { }
   // Taking a row can be written from either end; one of them is enough
-  const list = s => { const m = Rules.moves(s); return s.phase === 'row' ? m.filter((_, i) => i % 2 === 0) : m; };
+  const list = s => { const m = (Brain.moves || Rules.moves)(s); return s.phase === 'row' ? m.filter((_, i) => i % 2 === 0) : m; };
   const value = s => s.over ? (s.winner === 'w' ? WIN - s.ply : s.winner === 'b' ? s.ply - WIN : 0) : Brain.evaluate(s);
 
   function go(s, depth, alpha, beta, extra) {
@@ -26,8 +26,9 @@ const Search = (() => {
     }
     return best;
   }
-  function choose(s, level, ms) {
+  function choose(s, level, ms, now = s.t) {
     const cfg = Brain.levels[level - 1];
+    Brain.root = { s, now, wait: level > 3 }; // for games with time: the position on the board, and how late it is
     if (s.phase === 'set') { // placing pieces: the game's rule of thumb, followed less closely by a weaker player
       const worth = list(s).map(m => [Brain.place(s, m[0]) + Math.random() * (11 - level) * 3, m]);
       return worth.reduce((a, b) => b[0] > a[0] ? b : a)[1];
@@ -37,7 +38,7 @@ const Search = (() => {
     let moves = shuffled(list(s));
     if (moves.length < 2) return moves[0];
     let best = moves[0];
-    stop = Date.now() + (ms || cfg.ms);
+    stop = Date.now() + (ms || Math.min(cfg.ms, s.timed ? Math.max(50, Math.min(Brain.ms, s.t + s.limit - now - 500)) : Infinity));
     try {
       for (let d = 1; d <= cfg.depth; d++) {
         const done = [];
