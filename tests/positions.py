@@ -17,7 +17,7 @@ checks = 0
 def same(what, got, want):
     global checks
     checks += 1
-    assert got == want, "%s: got %r, expected %r" % (what, got, want)
+    assert got == want, f"{what}: got {got!r}, expected {want!r}"
 
 
 def at(m, q, r):
@@ -208,4 +208,4 @@ for n in range(40):
         if g.phase != "set":
             same("whyrl count", (g.pool + sum(map(bool, g.m)), *(g.r.count(c) + g.out[c] for c in "wb")), (51, 5, 5))
             same("whyrl one thing per space", any(a and b for a, b in zip(g.r, g.m)), False)
-print("ok   %d checks on positions and piece counts" % checks)
+print(f"ok   {checks} checks on positions and piece counts")

@@ -7,22 +7,20 @@
 import argparse
 import importlib
 import json
-import os
 import re
 import secrets
 import socket
 import threading
 import time
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from socketserver import ThreadingMixIn
 from urllib.parse import parse_qs, urlsplit
 
 from shared.hexgrid import OTHER
 
-ROOT = str(Path(__file__).resolve().parent)
+ROOT = Path(__file__).resolve().parent
 GAMES = {g: importlib.import_module(g + ".rules") for g in ("surj", "sholl", "dryft", "whyrl")}
-PUBLIC = re.compile(r"(index\.html|icon\.svg|((%s|shared)(/[\w-]+\.(html|js|css|svg))?))?" % "|".join(GAMES))
+PUBLIC = re.compile(rf"\.|index\.html|icon\.svg|({'|'.join(GAMES)}|shared)(/[\w-]+\.(html|js|css|svg))?")
 ROOMS, CHANGED = {}, threading.Condition()
 MAX_ROOMS, MAX_AGE, MAX_LOG, WAIT = 2000, 24 * 3600, 2000, 25
 
@@ -151,15 +149,17 @@ POST = {"new": api_new, "join": api_join, "seat": api_seat, "move": api_move,
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 60
-    extensions_map = dict(SimpleHTTPRequestHandler.extensions_map, **{
-        ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"})
+    extensions_map = SimpleHTTPRequestHandler.extensions_map | {
+        ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
+
+    def __init__(self, *args):
+        super().__init__(*args, directory=ROOT)
 
     def translate_path(self, path):
-        # The handler's own directory option needs Python 3.7, so map the path here instead.
-        # Only the pages themselves are served, nothing else from this folder.
-        name = os.path.relpath(super().translate_path(path), os.getcwd()).replace(os.sep, "/")
-        name = "" if name == "." else name
-        return os.path.join(ROOT, name if PUBLIC.fullmatch(name) else "no-such-file")
+        # Only the pages themselves are served, nothing else from this folder
+        file = Path(super().translate_path(path))
+        public = file.is_relative_to(ROOT) and PUBLIC.fullmatch(file.relative_to(ROOT).as_posix())
+        return str(file if public else ROOT / "no-such-file")
 
     def log_message(self, *args):
         pass
@@ -168,16 +168,6 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
-
-    def send_head(self):
-        # Python before 3.10 sends this redirect without a length, and older ones let the address pick the host
-        path = urlsplit("/" + self.path.lstrip("/")).path
-        if not path.endswith("/") and os.path.isdir(self.translate_path(self.path)):
-            self.send_response(301)
-            self.send_header("Location", "/" + path.rsplit("/", 1)[1] + "/")
-            self.send_header("Content-Length", "0")
-            return self.end_headers()
-        return super().send_head()
 
     def list_directory(self, path):
         self.send_error(404)
@@ -234,9 +224,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.reply(200, out)
 
 
-class Server(ThreadingMixIn, HTTPServer):  # ThreadingHTTPServer needs Python 3.7
-    daemon_threads = True
-
+class Server(ThreadingHTTPServer):
     def handle_error(self, request, client_address):
         pass  # browsers drop long polls all the time
 

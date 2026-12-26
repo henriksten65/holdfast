@@ -29,8 +29,7 @@ chrome = shutil.which("chromium") or shutil.which("google-chrome") or sys.exit("
 
 
 def page(name, seconds, *flags):
-    profile = tempfile.mkdtemp(dir=str(Path.home()), prefix="holdfast-test-")
-    try:
+    with tempfile.TemporaryDirectory(dir=Path.home(), prefix="surj-test-", ignore_cleanup_errors=True) as profile:
         p = subprocess.Popen([chrome, "--headless", "--disable-gpu", *flags, f"--user-data-dir={profile}", "--window-size=1250,900",
                               "--remote-debugging-port=0", f"http://127.0.0.1:{srv.server_port}/tests/{name}"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -42,8 +41,6 @@ def page(name, seconds, *flags):
             p.terminate()
             p.wait()
             time.sleep(.5)
-    finally:
-        shutil.rmtree(profile, ignore_errors=True)
 
 
 def board(g):
