@@ -1,5 +1,5 @@
 const Brain = {
-  levels: { easy: { depth: 1, noise: 25, ms: 400 }, medium: { depth: 2, noise: 2, ms: 1000 }, hard: { depth: 20, noise: 0, ms: 2500 } },
+  noise: [400, 100, 25, 22, 10, 0, 17, 0, 6, 0],
   // Forced captures are always played out before judging a position
   quiet: s => s.phase === 'place' && !Rules.hops(s.b).length,
   evaluate(s) {

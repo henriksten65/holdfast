@@ -24,11 +24,11 @@ document.body.insertAdjacentHTML('afterbegin', `
 <dialog id="setup" aria-labelledby="setup-title"><form method="dialog">
   <h2 id="setup-title">New game</h2>
   ${[['mode', 'Opponent', [['ai', 'Computer'], ['hot', 'Same screen'], ['net', 'Online']]],
-    ['level', 'Computer’s strength', [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']]],
+    ['level', 'Computer’s strength (10 is strongest)', Array.from({ length: 10 }, (_, k) => [`${k + 1}`, k + 1])],
     ['colour', 'You play', [['w', `${NAME.w} (starts)`], ['b', NAME.b], ['x', 'Random']]],
     ['opt', Game.opt.label, [['1', Game.opt.yes], ['0', Game.opt.no]]]].map(([n, label, list]) =>
       `<fieldset id="f-${n}"><legend>${label}</legend><div class="pick">${list.map(([v, t]) =>
-        `<label><input type="radio" name="${n}" value="${v}"${v === { mode: 'ai', level: 'medium', colour: 'w', opt: '1' }[n] ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join('')}
+        `<label><input type="radio" name="${n}" value="${v}"${v === { mode: 'ai', level: '5', colour: 'w', opt: '1' }[n] ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join('')}
   <p id="setup-note"></p>
   <div class="row"><button type="button" id="setup-cancel">Cancel</button><button id="go" value="go" class="main">Start game</button></div>
 </form></dialog>
@@ -135,7 +135,7 @@ function renderInfo() {
     const el = $('p-' + c), you = game.mode !== 'hot' && game.human === c;
     el.classList.toggle('on', !end && s.turn === c);
     el.querySelector('.name').textContent = NAME[c];
-    el.querySelector('.sub').textContent = you ? 'You' : game.mode === 'ai' ? `Computer, ${game.level}` : game.mode === 'net' ? (game.ready ? (game.human ? 'Opponent' : 'Player') : 'Not here yet') : '';
+    el.querySelector('.sub').textContent = you ? 'You' : game.mode === 'ai' ? `Computer, level ${game.level}` : game.mode === 'net' ? (game.ready ? (game.human ? 'Opponent' : 'Player') : 'Not here yet') : '';
     fill(el, 'pts', Game.card(s, c));
   }
   let t;
@@ -452,17 +452,20 @@ addEventListener('resize', function resized() {
   const t = tall; buildBoard(); if (t !== tall) render();
 });
 
+// Up to v0.5 there were three levels
+const tenLevels = v => ({ easy: '3', medium: '5', hard: '10' })[v] || v || '5';
 async function boot() {
   buildBoard();
   const set = store.get('setup');
+  if (set) set.level = tenLevels(set.level);
   if (set) for (const k of ['mode', 'level', 'colour', 'opt']) form.elements[k].value = set[k];
   const link = await openLink();
   if (link === true) return;
   const old = store.get('save');
   try {
-    load({ mode: old.mode, human: old.human, level: old.level, opt: old.opt, floor: old.floor }, old.log); next();
+    load({ mode: old.mode, human: old.human, level: tenLevels(old.level), opt: old.opt, floor: old.floor }, old.log); next();
   } catch { // first visit: a game against the computer is ready to play
-    local({ mode: 'ai', human: 'w', level: 'medium', opt: true });
+    local({ mode: 'ai', human: 'w', level: '5', opt: true });
   }
   if (link) flash(link);
 }

@@ -1,5 +1,5 @@
 const Brain = {
-  levels: { easy: { depth: 1, noise: 14, ms: 400 }, medium: { depth: 2, noise: 2, ms: 900 }, hard: { depth: 20, noise: 0, ms: 1800 } },
+  noise: [224, 56, 14, 28, 3, 0, 4, 0, 2, 0],
   quiet: s => s.phase === 'push',
   // White's advantage: pieces still in the game, crested pieces, reserve, and pull towards the middle
   evaluate(s) {

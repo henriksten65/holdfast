@@ -1,5 +1,13 @@
 # Changes
 
+## v0.6 (2026-12-26)
+
+- The computer's strength now goes from 1 to 10 instead of easy, medium and hard. The steps were tuned with
+  matches between the levels. Easy became 3, medium 5 and hard 10, and 10 may think longer than hard did.
+- DRYFT: the computer places its pieces much better when you don't use the random board. The new way won
+  about 80% of the games against the old one.
+- WHYRL: the computer places its rings at once instead of thinking about every ring, without playing worse.
+
 ## v0.5 (2026-12-26)
 
 - **Python 3.12 or later is now required.** The server uses Python's own threaded web server instead of

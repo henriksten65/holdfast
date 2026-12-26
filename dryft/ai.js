@@ -1,31 +1,17 @@
-// Computer opponent: heuristic placement, then iterative-deepening alpha-beta.
+// Computer opponent: rules of thumb for placement, then iterative-deepening alpha-beta.
 const Brain = (() => {
   const { RAYS, NEAR, CELLS } = Rules;
-  const LEVEL = { easy: { depth: 1, noise: 45, ms: 300 }, medium: { depth: 2, noise: 6, ms: 700 }, hard: { depth: 30, noise: 0, ms: 1400 } };
   const WIN = 100000;
   const dist = (a, b) => {
     const dx = Math.abs(CELLS[a].x - CELLS[b].x), dy = Math.abs(CELLS[a].y - CELLS[b].y);
     return dy + Math.max(0, (dx - dy) / 2);
   };
 
-  function place(s, level) {
-    const reds = [];
-    s.stacks.forEach((x, i) => { if (x === 'r') reds.push(i); });
-    const noise = level === 'easy' ? 30 : level === 'medium' ? 5 : 2;
-    let best = -1e9, pick = 0;
-    s.stacks.forEach((x, i) => {
-      if (x) return;
-      let v = Math.random() * noise;
-      if (s.ply < 3) {
-        for (const r of reds) v += Math.min(dist(i, r), 5) * 2;
-      } else {
-        v += (6 - NEAR[i].length) * 3;                       // edges stay mobile
-        v += 6 - 1.5 * Math.min(...reds.map(r => dist(i, r))); // close to an anchor
-        for (const j of NEAR[i]) if (s.stacks[j] === s.turn) v -= 1.2; // spread out
-      }
-      if (v > best) { best = v; pick = i; }
-    });
-    return [pick];
+  // Close to an anchor and next to the opponent; matches showed that this beats spreading out along the edge
+  function place(s, i) {
+    const reds = s.stacks.flatMap((x, j) => x === 'r' ? [dist(i, j)] : []);
+    if (s.ply < 3) return -2 * reds.reduce((t, d) => t + Math.min(d, 5), 0);
+    return -4 * Math.min(...reds) + 1.5 * NEAR[i].filter(j => s.stacks[j] === other(s.turn)).length;
   }
 
   function convert(s) {
@@ -95,9 +81,8 @@ const Brain = (() => {
     return best;
   }
 
-  function choose(s, level, ms) {
-    if (Rules.placing(s)) return place(s, level);
-    const cfg = LEVEL[level], side = s.turn === 'w' ? 1 : -1, p = convert(s);
+  function choose(s, cfg, ms) {
+    const side = s.turn === 'w' ? 1 : -1, p = convert(s);
     let moves = order(p, gen(p, side), side), best = moves[0];
     stop = Date.now() + (ms || cfg.ms);
     try {
@@ -105,8 +90,7 @@ const Brain = (() => {
         const list = [];
         let alpha = -Infinity;
         for (const m of moves) {
-          // noise needs exact scores, so easy and medium search with an open window
-          const v = -search(play(p, m), -side, d - 1, -Infinity, cfg.noise ? Infinity : -alpha) + Math.random() * cfg.noise;
+          const v = -search(play(p, m), -side, d - 1, -Infinity, cfg.noise - alpha) + Math.random() * cfg.noise;
           list.push([v, m]);
           if (v > alpha) { alpha = v; if (d > 1) best = m; }
         }
@@ -117,5 +101,5 @@ const Brain = (() => {
     } catch (e) { if (e !== stop) throw e; }
     return [Math.floor(best / 49), best % 49];
   }
-  return { choose };
+  return { noise: [720, 180, 60, 110, 45, 0, 32, 0, 12, 0], place, choose };
 })();

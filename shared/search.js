@@ -2,6 +2,10 @@
 // scored from White's side because one player can have several steps in a row.
 const Search = (() => {
   const WIN = 1e6, QUIET = Brain.quiet || (() => true);
+  // Strength 1 to 10: how many steps to look ahead and the most time to use. The game says how random the
+  // choice is at each level; those numbers come from matches between the levels.
+  Brain.levels = [[1, 500], [1, 500], [1, 500], [2, 1000], [2, 1000], [2, 1000], [3, 1500], [3, 1500], [4, 2000], [30, 3500]]
+    .map(([depth, ms], k) => ({ depth, ms, noise: Brain.noise[k] }));
   let stop = 0;
   class Timeout extends Error { }
   // Taking a row can be written from either end; one of them is enough
@@ -23,8 +27,13 @@ const Search = (() => {
     return best;
   }
   function choose(s, level, ms) {
-    if (Brain.choose) return Brain.choose(s, level, ms);
-    const cfg = Brain.levels[level], sign = s.turn === 'w' ? 1 : -1;
+    const cfg = Brain.levels[level - 1];
+    if (s.phase === 'set') { // placing pieces: the game's rule of thumb, followed less closely by a weaker player
+      const worth = list(s).map(m => [Brain.place(s, m[0]) + Math.random() * (11 - level) * 3, m]);
+      return worth.reduce((a, b) => b[0] > a[0] ? b : a)[1];
+    }
+    if (Brain.choose) return Brain.choose(s, cfg, ms);
+    const sign = s.turn === 'w' ? 1 : -1;
     let moves = shuffled(list(s));
     if (moves.length < 2) return moves[0];
     let best = moves[0];
@@ -34,8 +43,8 @@ const Search = (() => {
         const done = [];
         let top = -Infinity;
         for (const m of moves) {
-          // noise needs exact scores, so easy and medium search every move with an open window
-          const lo = sign > 0 && !cfg.noise ? top : -Infinity, hi = sign < 0 && !cfg.noise ? -top : Infinity;
+          // a move that is worse by more than the noise can't become the choice, so its exact score doesn't matter
+          const need = top - cfg.noise, lo = sign > 0 ? need : -Infinity, hi = sign < 0 ? -need : Infinity;
           const v = sign * go(Rules.step(s, m), d - 1, lo, hi, 8) + Math.random() * cfg.noise;
           done.push([v, m]);
           if (v > top) { top = v; if (d > 1) best = m; }

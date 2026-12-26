@@ -18,7 +18,7 @@ made-up syllable with a single vowel, always in capitals. DRYFT was called Holdf
 
 ## Features
 
-- Computer opponent with three levels: easy, medium and hard
+- Computer opponent with ten levels of strength
 - Online games through an invitation link, with spectators, resigning and rematches
 - Movement clues: point at (or tap) what you want to move to see every place it can go.
   Something that can't move gets a padlock and an explanation.
@@ -37,6 +37,24 @@ You need Python 3.12 or later, and nothing else. Raspberry Pi OS has a new enoug
     python3 server.py --port 9000  # another port
 
 You can also open `index.html` directly as a file, but then without online games.
+
+## The computer's strength
+
+| Level | Looks ahead | Random mistakes |
+| --- | --- | --- |
+| 1-3 | 1 step | from very many to some |
+| 4-6 | 2 steps | from many to none |
+| 7-8 | 3 steps | some at 7, none at 8 |
+| 9 | 4 steps | few |
+| 10 | as far as it gets in 3.5 seconds | none |
+
+A step is one action, so placing a pearl and then taking away a ring counts as two. In matches between
+neighbouring levels, the higher one won more often in every game. The highest levels are limited by time
+and play somewhat weaker on a slow phone, because the computer opponent runs in your own browser.
+
+When you place the pieces yourselves in DRYFT, and for the rings in WHYRL, the computer uses a rule of
+thumb instead of a search, and follows it more loosely at lower levels: in DRYFT close to a red anchor and
+next to your pieces, in WHYRL towards the middle.
 
 ## Let others reach the server
 

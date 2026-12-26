@@ -16,7 +16,7 @@ const kind = location.search.slice(1), load = src => new Promise((ok, no) => { c
     games.push({ opt, log, seen, winner: s.winner, board: kind === 'dryft' ? [s.stacks] : kind === 'whyrl' ? [s.r, s.m] : [s.b] });
   }
   const wins = {};
-  for (const [a, b, n] of [['medium', 'easy', 8], ['hard', 'medium', 6]]) {
+  for (const [a, b, n] of [[5, 1, 8], [10, 5, 6]]) {
     let w = 0;
     for (let g = 0; g < n; g++) {
       const side = g % 2 ? 'b' : 'w'; let s = Rules.start(true), k = 0;

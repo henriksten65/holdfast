@@ -2,8 +2,10 @@ const Brain = (() => {
   const FIVES = Rules.G.lines.flatMap(l => l.slice(4).map((_, k) => l.slice(k, k + 5)));
   const WORTH = [0, 1, 3, 9, 24, 70];
   return {
-    levels: { easy: { depth: 1, noise: 30, ms: 400 }, medium: { depth: 2, noise: 3, ms: 1200 }, hard: { depth: 20, noise: 0, ms: 2500 } },
-    quiet: s => s.phase === 'move' || s.phase === 'set',
+    noise: [480, 120, 30, 110, 18, 0, 60, 0, 8, 0],
+    quiet: s => s.phase === 'move',
+    // Matches showed that ring placement matters little, so a search isn't worth the wait
+    place: (s, i) => -4 * Rules.G.cells[i].dist,
     evaluate(s) {
       let v = (s.out.w - s.out.b) * 300;
       if (s.phase === 'row') v += s.turn === 'w' ? 200 : -200;

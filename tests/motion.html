@@ -69,6 +69,10 @@ const step = async () => { const s = S(); if (!auto(s)) for (const i of pick(s))
     const dropped = await hash('#g=yyyyyyyy');
     const g = await post('new', { kind, colour: 'b', opt: true }), here = '#g=' + g.game.id; await hash(here); const back = await hash('#g=xxxxxxxx');
     ok('failed links', kept === '#g=zzzzzzzz' && dropped === '' && back === here, JSON.stringify([kept, dropped, back === here])); }
+  // settings and games saved when there were three levels
+  for (const n of ['save', 'setup']) localStorage.setItem(`surj.${kind}.${n}`, JSON.stringify({ mode: 'ai', human: 'w', level: 'easy', colour: 'w', opt: n === 'save' ? true : '1', floor: 0, log: [] }));
+  await open(`/${kind}/`);
+  ok('levels from before are converted', $('p-b').textContent.includes('level 3') && f.contentDocument.querySelector('[name=level]:checked').value === '3', $('p-b').textContent);
   // a link opened on another game's page
   const mine = await post('new', { kind, colour: 'b', opt: true }), other = kinds.find(k => k !== kind);
   await open(`/${other}/#g=${mine.game.id}`);
