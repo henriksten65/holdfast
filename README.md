@@ -30,7 +30,7 @@ made-up syllable with a single vowel, always in capitals. DRYFT was called Holdf
 
 ## Run it
 
-You need Python 3.6 or later, and nothing else.
+You need Python 3.12 or later, and nothing else. Raspberry Pi OS has a new enough version from Trixie (Debian 13).
 
     python3 server.py              # only this computer: http://localhost:8000/
     python3 server.py --lan        # also other computers on your network
@@ -82,6 +82,31 @@ If it doesn't work:
 Port forwarding makes the server reachable by anyone on the internet, over unencrypted HTTP. Forward only
 this one port, stop the server when you aren't playing, and remove the rule when you no longer need it.
 
+### Start it with the computer, for example on a Raspberry Pi
+
+`surj.service` lets systemd start the server at every boot and restart it if it crashes. It expects the
+code in `/opt/surj`:
+
+    python3 --version              # has to be 3.12 or later
+    sudo apt install git
+    sudo git clone https://github.com/henriksten65/surj.git /opt/surj
+    sudo cp /opt/surj/surj.service /etc/systemd/system/
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now surj
+
+Look at it, or update it to the latest version (which ends online games in progress):
+
+    systemctl status surj          # is it running?
+    hostname -I                    # the address of this computer; add :8000 in the browser
+    journalctl -u surj             # messages and errors
+    sudo git -C /opt/surj pull && sudo systemctl restart surj
+
+To change the port, run `sudo systemctl edit surj`, add these lines, and restart the service:
+
+    [Service]
+    ExecStart=
+    ExecStart=/usr/bin/python3 /opt/surj/server.py --lan --port 9000
+
 ### Permanently, with HTTPS
 
 For something that is always on, run the server without `--lan` behind a reverse proxy with HTTPS, for
@@ -104,6 +129,7 @@ Online games live in the server's memory. They are lost when it restarts, and ga
 | `*/view.js`, `*/index.html` | The board, the hints and the rules text |
 | `shared/` | What the games have in common: interface, artwork, search and hexagonal grids |
 | `server.py` | Web server and online games |
+| `surj.service` | Starts the server at boot with systemd |
 | `tests/` | Tests |
 
 ## Tests

@@ -1,0 +1,25 @@
+# Starts the game server with the computer. The README has the installation steps.
+[Unit]
+Description=Game server for SURJ, SHOLL, DRYFT and WHYRL
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/surj/server.py --lan
+Restart=on-failure
+RestartSec=5
+
+# The server only reads its own files and answers on the network, so it gets no other rights
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target
