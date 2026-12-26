@@ -9,10 +9,6 @@ CORNERS = [G.cells.index(p) for p in [(3, 0), (0, 3), (-3, 3), (-3, 0), (0, -3),
 TAKE, KEEP = 900, 901
 
 
-def opening(opt):
-    return []
-
-
 class Game(BaseGame):
     def __init__(self, opt=True):
         self.b, self.res, self.won = [""] * len(G.cells), {"w": 12, "b": 12}, {"w": 0, "b": 0}

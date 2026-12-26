@@ -1,6 +1,5 @@
 const Game = (() => {
-  const { CELLS } = Rules, top = Rules.top, NAME = { w: 'White', b: 'Black' };
-  const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+  const { CELLS } = Rules, top = Rules.top, NAME = SIDES;
   const pos = (i, tall) => tall ? [CELLS[i].y * 58 + 60, CELLS[i].x * 33.5 + 52] : [CELLS[i].x * 33.5 + 60, CELLS[i].y * 58 + 60];
   return {
     id: 'dryft', name: 'DRYFT', original: 'DVONN', players: NAME, r: 28,

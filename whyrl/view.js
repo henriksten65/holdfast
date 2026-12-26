@@ -1,9 +1,8 @@
 const Game = (() => {
-  const { G } = Rules, NAME = { w: 'White', b: 'Black' }, STEP = 56;
-  const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+  const { G } = Rules, NAME = SIDES, STEP = 56;
   const pos = i => [G.cells[i].x * STEP + 305, G.cells[i].y * STEP + 294];
   const five = m => [m[0], ...Rules.path(m), m[1]];
-  const strokes = (colour, w) => G.lines.map(l => { const [a, b] = pos(l[0]), [c, d] = pos(l[l.length - 1]); return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${colour}" stroke-width="${w}" stroke-linecap="round"/>`; }).join('');
+  const strokes = (colour, w) => G.lines.map(l => ART.line(pos(l[0]), pos(l[l.length - 1]), colour, w)).join('');
   return {
     id: 'whyrl', name: 'WHYRL', original: 'YINSH', players: NAME, r: 24,
     opt: { label: 'Length', yes: 'Full game (three rows)', no: 'Short game (one row)' },

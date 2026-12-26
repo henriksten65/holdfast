@@ -37,6 +37,7 @@ const ART = (() => {
       return `<circle cx="1.5" cy="3" r="${r}" fill="#04303d" opacity=".35"/><circle cy="1.5" r="${r}" fill="${SIDE[c]}"/><circle r="${r}" fill="${FACE[c]}"/>` +
         `<g transform="scale(${r / 24})">${MARK[c]}</g>`;
     },
+    line: ([a, b], [c, d], colour, w) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${colour}" stroke-width="${w}" stroke-linecap="round"/>`,
     // Straight-edged slab with rounded corners through the given points, lying in shallow water
     slab(points, width) {
       const p = points.map(a => a.join()).join(' ');

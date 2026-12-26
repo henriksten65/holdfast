@@ -5,10 +5,6 @@ G = Grid(5, lambda q, r, dist: dist < 5 or (q and r and q + r))
 N = len(G.cells)
 
 
-def opening(opt):
-    return []
-
-
 def path(a, b):
     for ray in G.rays[a]:
         if b in ray:

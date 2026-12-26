@@ -1,6 +1,5 @@
 const Game = (() => {
-  const { G, DOTS, LINES, ROWS, TAKE, KEEP } = Rules, NAME = { w: 'White', b: 'Black' }, DOT = new Set(DOTS);
-  const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+  const { G, DOTS, LINES, ROWS, TAKE, KEEP } = Rules, NAME = SIDES, DOT = new Set(DOTS);
   const pos = i => i >= 900 ? [i === TAKE ? 215 : 415, 556] : [G.cells[i].x * 64 + 315, G.cells[i].y * 64 + 262];
   const art = p => ART.stack(p === p.toLowerCase() ? p : p.toLowerCase().repeat(2), p !== p.toLowerCase());
   const line = m => LINES[m[0]].find(l => l[0] === m[1]);
@@ -12,10 +11,7 @@ const Game = (() => {
     id: 'surj', name: 'SURJ', original: 'GIPF', players: NAME, r: 28,
     opt: { label: 'Version', yes: 'Standard, with crested pieces', no: 'Simple' },
     ids: [...G.cells.map((_, i) => i), TAKE, KEEP], pos: i => pos(i), size: () => [630, 584],
-    back: () => ART.slab(corner, 44) + G.lines.filter(l => !DOT.has(l[1])).map(l => {
-      const [a, b] = pos(l[0]), [c, d] = pos(l[l.length - 1]);
-      return `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#7fcfc9" stroke-width="6" stroke-linecap="round"/>`;
-    }).join(''),
+    back: () => ART.slab(corner, 44) + G.lines.filter(l => !DOT.has(l[1])).map(l => ART.line(pos(l[0]), pos(l[l.length - 1]), '#7fcfc9', 6)).join(''),
     shown: (s, i) => i < 900 || (s.phase === 'keep' && !s.over),
     base: (s, i) => i >= 900 ? button(i === TAKE ? 'Take it off' : 'Leave it', 160) : DOT.has(i) ? '<circle class="dot" r="11"/><circle r="4" fill="#fff6e0"/>' : '<circle class="pit" r="15"/>',
     piece: (s, i) => i < 900 && s.b[i] ? art(s.b[i]) : '',

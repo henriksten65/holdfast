@@ -38,7 +38,7 @@ class Room:
         self.game, self.log = GAMES[self.kind].Game(self.opt), []
         self.resigned, self.rematch = None, set()
         self.round += 1
-        for m in GAMES[self.kind].opening(self.opt):
+        for m in self.game.opening(self.opt):
             self.play(m)
         self.touch()
 

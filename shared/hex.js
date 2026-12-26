@@ -19,11 +19,18 @@ const Hex = {
   },
 };
 const other = c => c === 'w' ? 'b' : 'w';
+const SIDES = { w: 'White', b: 'Black' };
+const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+function shuffled(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
 const sameMove = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 // Adds the referee to a game's own moves() and step()
 function checked(rules) {
   rules.legal = (s, m) => !s.over && Array.isArray(m) && rules.moves(s).some(x => sameMove(x, m));
   rules.apply = (s, m) => { if (!rules.legal(s, m)) throw new Error('Illegal move ' + JSON.stringify(m)); return rules.step(s, m); };
-  rules.opening = () => [];
+  rules.opening = rules.opening || (() => []);
   return rules;
 }

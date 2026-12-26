@@ -5,10 +5,6 @@ G = Grid(3)
 N, KINDS, POOL = len(G.cells), "wgb", 100
 
 
-def opening(opt):
-    return []
-
-
 class Game(BaseGame):
     def __init__(self, opt=True):
         self.b, self.pool = [""] * N, {"w": 6, "g": 8, "b": 10} if opt else {"w": 5, "g": 7, "b": 9}

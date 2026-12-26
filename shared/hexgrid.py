@@ -34,6 +34,11 @@ class BaseGame:
     """Subclasses provide moves() and step(move)."""
     turn, over = "w", False
 
+    @staticmethod
+    def opening(opt):
+        """Moves that are played before the players start."""
+        return []
+
     def play(self, move):
         if self.over or not isinstance(move, list) or not all(type(c) is int for c in move) or move not in self.moves():
             raise Illegal("not a legal move")

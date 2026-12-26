@@ -25,8 +25,7 @@ const Search = (() => {
   function choose(s, level, ms) {
     if (Brain.choose) return Brain.choose(s, level, ms);
     const cfg = Brain.levels[level], sign = s.turn === 'w' ? 1 : -1;
-    let moves = list(s);
-    for (let i = moves.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [moves[i], moves[j]] = [moves[j], moves[i]]; }
+    let moves = shuffled(list(s));
     if (moves.length < 2) return moves[0];
     let best = moves[0];
     stop = Date.now() + (ms || cfg.ms);
