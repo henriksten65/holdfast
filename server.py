@@ -169,6 +169,16 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         super().end_headers()
 
+    def send_head(self):
+        # Python before 3.10 sends this redirect without a length, and older ones let the address pick the host
+        path = urlsplit("/" + self.path.lstrip("/")).path
+        if not path.endswith("/") and os.path.isdir(self.translate_path(self.path)):
+            self.send_response(301)
+            self.send_header("Location", "/" + path.rsplit("/", 1)[1] + "/")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        return super().send_head()
+
     def list_directory(self, path):
         self.send_error(404)
 
@@ -202,7 +212,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         size = self.headers.get("Content-Length", "")
-        if not size.isdecimal() or int(size) > 2000:
+        if not re.fullmatch("[0-9]{1,4}", size) or int(size) > 2000:
             self.close_connection = True
             return self.reply(413, {"error": "Request too large"})
         raw = self.rfile.read(int(size))

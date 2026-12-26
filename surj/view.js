@@ -23,7 +23,10 @@ const Game = (() => {
     hint: s => s.phase === 'row' ? 'Choose the row to take: click one end, then the other.' : s.phase === 'keep' ? 'The row has a crested piece (circled). Take it off, or leave it on the board?' : 'Start from a point on the edge, then choose a direction to push.',
     preview: (s, m) => ({ turned: s.phase === 'push' ? shoved(s, m) : s.phase === 'row' ? row(s, m) : [s.ask[0]] }),
     effect(s, m) {
-      if (s.phase === 'row') return `This takes ${count(row(s, m).length, 'piece')} off the board.`;
+      if (s.phase === 'row') {
+        const r = row(s, m), crest = r.filter(i => s.b[i] !== s.b[i].toLowerCase()).length;
+        return `This takes ${count(r.length - crest, 'piece')} off the board.` + (crest ? ` You then decide about ${crest === 1 ? 'the crested one' : `the ${crest} crested ones`}.` : '');
+      }
       if (s.phase !== 'push') return '';
       const n = Rules.apply(s, m), k = shoved(s, m).length, what = k ? `This pushes ${count(k, 'piece')} along` : 'This puts a piece on an empty space';
       return what + (n.phase === 'row' ? ` and makes a row for ${n.turn === s.turn ? 'you' : 'your opponent'}.` : '.');

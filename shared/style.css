@@ -74,4 +74,4 @@ dialog button{background:#ecd9ae}dialog button:hover{background:#e0c98f}dialog b
 .hub main a:hover{transform:translateY(-4px)}.hub .sholl{background:#a9e4d8}.hub .dryft{background:#ffb3a3}.hub .whyrl{background:#8fd0dc}
 .hub i{flex:none;width:clamp(96px,14vw,150px)}.hub i svg{display:block}.hub h2{margin:0;font-size:40px;letter-spacing:.03em}.hub p{margin:6px 0;font-size:17px}.hub small{font-size:14px}
 @media(max-width:480px){.hub main a{gap:14px;padding:16px}.hub h2{font-size:32px}}
-@media(max-width:639px){.pts small{width:min-content}.surj .player{padding:6px 8px;gap:6px}.surj .player .disc{width:20px;height:20px}}
+@media(max-width:639px){.pts small{width:min-content}.surj .player{padding:6px 16px;gap:6px}.surj .player .disc{width:20px;height:20px}}

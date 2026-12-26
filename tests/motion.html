@@ -37,6 +37,38 @@ const step = async () => { const s = S(); if (!auto(s)) for (const i of pick(s))
   }
   ok('new game during an animation', good);
   ok('Enter starts the game', $('setup').querySelector('button[type=submit],button:not([type])').id === 'go');
+  // Escape in the middle of an animation leaves the pieces in the air alone
+  start('hot'); await wait(50);
+  if (kind === 'whyrl') for (let k = 0; k < 10; k++) await step();
+  const look = () => [...f.contentDocument.querySelectorAll('.piece')].map(x => x.innerHTML).join('|');
+  { const s = S(), m = Rules().moves(s).find(x => (Game().anim(s, x, Rules().apply(s, x)).fly || []).length); for (const i of m) click(i); }
+  await wait(120); const flying = look();
+  $('board').firstChild.dispatchEvent(new (W().KeyboardEvent)('keydown', { key: 'Escape', bubbles: true }));
+  ok('Escape during an animation', $('air').children.length > 0 && look() === flying); await wait(1300);
+  // moving the focus with a mouse click keeps the clue for the piece under the pointer
+  { const s = S(), own = [...new Set(Rules().moves(s).filter(m => m.length === 2).map(m => m[0]))], el = i => f.contentDocument.querySelector(`.cell[data-i="${i}"]`);
+    if (own.length > 1 && s.phase !== 'cut') {
+      el(own[0]).focus(); el(own[1]).dispatchEvent(new (W().PointerEvent)('pointerover', { bubbles: true, pointerType: 'mouse' })); const before = el(own[1]).classList.contains('source');
+      f.contentWindow.focus(); el(own[1]).dispatchEvent(new (W().FocusEvent)('focusout', { bubbles: true, relatedTarget: el(own[1]) }));
+      ok('clue stays when the focus moves', before && el(own[1]).classList.contains('source'));
+    } }
+  // the board can still be reached with Tab after a button on it has disappeared
+  if (kind === 'surj') {
+    const R = Rules(), stop = () => f.contentDocument.querySelector('.cell[tabindex="0"]'); let s, moves;
+    do { s = R.start(true); moves = []; while (!s.over && s.phase !== 'keep') { const m = pick(s); moves.push(m); s = R.apply(s, m); } } while (s.over);
+    localStorage.setItem('surj.surj.save', JSON.stringify({ mode: 'hot', human: null, opt: true, floor: 0, log: moves })); await open(`/${kind}/`);
+    const key = k => stop().dispatchEvent(new (W().KeyboardEvent)('keydown', { key: k, bubbles: true }));
+    for (let k = 0; k < 900 && +stop().dataset.i < 900; k++) key(['ArrowDown', 'ArrowRight', 'ArrowDown', 'ArrowLeft'][Math.random() * 4 | 0]);
+    const there = +stop().dataset.i >= 900;
+    while (S().phase === 'keep') { const p = S().ply; if (+stop().dataset.i < 900) click(901); else key('Enter'); await until(() => S().ply > p && W().shell.ready || S().over); }
+    ok('board can be reached with Tab', there && stop().style.display !== 'none');
+  }
+  // links that fail: kept when there is no contact, dropped when the game is gone, and the current online game stays
+  { const hash = async (h, t = 400) => { W().location.hash = h; await wait(t); return W().location.hash; }, real = W().fetch;
+    W().fetch = () => Promise.reject(new Error('off')); const kept = await hash('#g=zzzzzzzz'); W().fetch = real;
+    const dropped = await hash('#g=yyyyyyyy');
+    const g = await post('new', { kind, colour: 'b', opt: true }), here = '#g=' + g.game.id; await hash(here); const back = await hash('#g=xxxxxxxx');
+    ok('failed links', kept === '#g=zzzzzzzz' && dropped === '' && back === here, JSON.stringify([kept, dropped, back === here])); }
   // a link opened on another game's page
   const mine = await post('new', { kind, colour: 'b', opt: true }), other = kinds.find(k => k !== kind);
   await open(`/${other}/#g=${mine.game.id}`);

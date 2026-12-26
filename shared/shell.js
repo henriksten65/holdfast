@@ -84,6 +84,7 @@ function lastTrail() {
 }
 
 function render() {
+  if (!game || busy) return; // push() draws the result when its animation is over
   const s = state(), me = mine(), on = myTurn(), list = options(), last = lastTrail();
   const single = new Set(list.filter(m => m.length === 1).map(m => m[0]));
   const starts = new Set(list.filter(m => m.length === 2).map(m => m[0]));
@@ -116,6 +117,13 @@ function render() {
     const [a, b] = place(src), [c, d] = place(j), l = Math.hypot(c - a, d - b), u = (c - a) / l, v = (d - b) / l, r = Game.r + 4;
     return l > 2 * r + 4 ? `<line x1="${a + u * r}" y1="${b + v * r}" x2="${c - u * r}" y2="${d - v * r}"/>` : '';
   }).join('');
+  // The board has one tab stop; move it if that cell has just been hidden
+  const stop = [...cells.values()].find(g => g.tabIndex === 0);
+  if (stop.style.display === 'none') {
+    const first = cells.get(Game.ids[0]), had = document.activeElement === stop;
+    stop.tabIndex = -1; first.tabIndex = 0;
+    if (had) first.focus({ preventScroll: true });
+  }
   $('hint').textContent = src !== null ? (goal.size ? step && Game.effect?.(s, step) || Game.about(s, src, goal.size) : stuck(src))
     : step && Game.effect?.(s, step) || (pointed !== null && Game.note?.(s, pointed)) || (on ? Game.hint(s) : '');
   renderInfo();
@@ -175,7 +183,7 @@ let flashTimer;
 function flash(text) { // short message in place of the hint
   $('hint').textContent = text;
   clearTimeout(flashTimer);
-  flashTimer = setTimeout(() => { if (game && $('hint').textContent === text) render(); }, 5000);
+  flashTimer = setTimeout(() => { if ($('hint').textContent === text) render(); }, 5000);
 }
 
 /* ---------- playing a step ---------- */
@@ -231,7 +239,7 @@ async function humanMove(m) {
 // The only possible row is taken without asking
 const automatic = s => s.phase === 'row' && !s.over && Rules.moves(s).length <= 2;
 function next() {
-  if (finished()) return;
+  if (!game || finished()) return;
   if (game.mode === 'ai' && state().turn !== game.human) return think();
   if (!myTurn() || !automatic(state())) return;
   const mark = epoch, ply = game.log.length;
@@ -259,11 +267,11 @@ $('undo').onclick = () => { if (!game || busy) return; const n = undoLength(); i
 
 /* ---------- pointer, touch and keyboard ---------- */
 const cellOf = e => { const g = e.target.closest?.('.cell'); return g ? +g.dataset.i : null; };
-function point(i) { if (i !== pointed) { pointed = i; if (!busy && game) render(); } }
+function point(i) { if (i !== pointed) { pointed = i; render(); } }
 $('board').addEventListener('pointerover', e => { if (e.pointerType !== 'touch') point(cellOf(e)); });
 $('board').addEventListener('pointerleave', () => point(null));
 $('board').addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) point(cellOf(e)); });
-$('board').addEventListener('focusout', () => point(null));
+$('board').addEventListener('focusout', e => { if (!$('board').contains(e.relatedTarget)) point(null); });
 $('board').addEventListener('click', e => act(cellOf(e)));
 function act(i) {
   if (busy || !game) return;
@@ -290,7 +298,7 @@ $('board').addEventListener('keydown', e => {
     const dx = place(j)[0] - x, dy = place(j)[1] - y, along = dx * want[0] + dy * want[1], off = Math.abs(dx * want[1]) + Math.abs(dy * want[0]);
     if (along > 8 && along + 2 * off < cost) { cost = along + 2 * off; best = j; }
   }
-  if (best !== null) { cells.get(i).tabIndex = -1; cells.get(best).tabIndex = 0; cells.get(best).focus(); }
+  if (best !== null) { for (const g of cells.values()) g.tabIndex = -1; cells.get(best).tabIndex = 0; cells.get(best).focus(); }
 });
 
 /* ---------- starting and restoring games ---------- */
@@ -351,7 +359,7 @@ async function post(action, data) {
     r = await fetch('../api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
     d = await r.json();
   } catch { throw new Error('No contact with the server. Try again.'); }
-  if (!r.ok) throw new Error(d.error || 'Something went wrong.');
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Something went wrong.'), { status: r.status });
   return d;
 }
 // Shared by all games, so that a link opened on the wrong game's page keeps its seat
@@ -433,10 +441,16 @@ async function openLink() {
     remember(d); enter(d);
     if (!d.colour) flash('Both seats are taken, so you are watching.');
     return true;
-  } catch (e) { history.replaceState(null, '', location.pathname); return e.message; }
+  } catch (e) { // without an answer the link may still be good, so keep it for a reload
+    if (e.status) history.replaceState(null, '', game?.mode === 'net' ? '#g=' + game.id : location.pathname);
+    return e.message;
+  }
 }
 addEventListener('hashchange', async () => { const e = await openLink(); if (typeof e === 'string') flash(e); });
-addEventListener('resize', () => { const t = tall; buildBoard(); if (t !== tall && game) render(); });
+addEventListener('resize', function resized() {
+  if (busy) return setTimeout(resized, 200);
+  const t = tall; buildBoard(); if (t !== tall) render();
+});
 
 async function boot() {
   buildBoard();
