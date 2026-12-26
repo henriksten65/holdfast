@@ -114,6 +114,15 @@ example Caddy with `reverse_proxy localhost:8000`. Then only the proxy's ports (
 reachable, not 8000. Requests stay open for up to 25 seconds while waiting for a move, so the proxy must
 allow that.
 
+If you use `surj.service`, it starts the server with `--lan`. To leave that out, run
+`sudo systemctl edit surj`, add these lines, and run `sudo systemctl restart surj`:
+
+    [Service]
+    ExecStart=
+    ExecStart=/usr/bin/python3 /opt/surj/server.py
+
+Also remove any port forwarding rule for port 8000, and forward 80 and 443 to the proxy instead.
+
 ### Saved games
 
 Online games live in the server's memory. They are lost when it restarts, and games idle for
@@ -131,6 +140,7 @@ Online games live in the server's memory. They are lost when it restarts, and ga
 | `server.py` | Web server and online games |
 | `surj.service` | Starts the server at boot with systemd |
 | `tests/` | Tests |
+| `CHANGELOG.md` | What changed in each version |
 
 ## Tests
 
@@ -138,8 +148,14 @@ Online games live in the server's memory. They are lost when it restarts, and ga
     python3 tests/run.py whyrl    # one game
     python3 tests/positions.py    # only the rules, no browser needed
 
-This needs Chromium or Chrome. It checks hand-made positions, replays random games in both rule engines and compares them, lets the
-computer levels play each other, and plays through the real pages, including online games.
+`run.py` needs Chromium or Chrome, and runs these for each game:
+
+| File | What it checks |
+| --- | --- |
+| `positions.py` | Hand-made positions with known answers, and that no pieces appear or disappear in random games |
+| `engine.html` | Random games give the same result in both rule engines, and how the computer levels do against each other |
+| `ui.html` | The real page: movement clues, the computer, undo, a same-screen game and an online game with a rematch |
+| `motion.html` | Animations, also when interrupted, keyboard focus, reloads, and links that are wrong or fail |
 
 ## License
 
