@@ -1,0 +1,60 @@
+<!DOCTYPE html><iframe id="f" style="width:1200px;height:760px;border:0"></iframe><script>
+// With animations on: the board always ends up as the rules say, also when a game is replaced halfway; plus links and reloads
+const kind = location.search.slice(1), kinds = ['surj', 'sholl', 'dryft', 'whyrl'], log = [], wait = t => new Promise(r => setTimeout(r, t));
+const ok = (n, v, x = '') => log.push((v ? 'ok   ' : 'FAIL ') + kind + ': ' + n + ' ' + x);
+const until = async (fn, t = 6000) => { const e = Date.now() + t; while (Date.now() < e) { if (fn()) return true; await wait(20); } return false; };
+const post = (a, d) => fetch('/api/' + a, { method: 'POST', body: JSON.stringify(d) }).then(r => r.json());
+const open = async url => { f.src = 'about:blank'; await new Promise(r => { f.onload = r; }); f.src = url; await new Promise(r => { f.onload = r; }); await until(() => f.contentWindow.shell?.state); };
+const W = () => f.contentWindow, $ = i => f.contentDocument.getElementById(i), S = () => W().shell.state, Rules = () => W().eval('Rules'), Game = () => W().eval('Game');
+const click = i => f.contentDocument.querySelector(`.cell[data-i="${i}"]`).dispatchEvent(new (W().MouseEvent)('click', { bubbles: true }));
+const pick = s => { const a = Rules().moves(s); return a[Math.random() * a.length | 0]; }, auto = s => s.phase === 'row' && Rules().moves(s).length <= 2;
+const drawn = () => {
+  const t = f.contentDocument.createElementNS('http://www.w3.org/2000/svg', 'g'), s = S();
+  return !$('air').children.length && [...f.contentDocument.querySelectorAll('.cell')].every(c => { t.innerHTML = Game().piece(s, +c.dataset.i); return t.innerHTML === c.querySelector('.piece').innerHTML; });
+};
+const start = mode => { $('new-open').click(); f.contentDocument.querySelector(`[name=mode][value=${mode}]`).click(); $('go').click(); };
+const step = async () => { const s = S(); if (!auto(s)) for (const i of pick(s)) if (!(s.phase === 'hop' && i === Rules().moves(s)[0][0])) click(i); await until(() => S().ply > s.ply && W().shell.ready || S().over); };
+(async () => { try {
+  localStorage.clear(); await open(`/${kind}/`); start('hot'); await wait(50);
+  if (kind === 'whyrl') for (let k = 0; k < 10; k++) await step();
+  let good = true;
+  for (let k = 0; k < 16 && !S().over; k++) { await step(); good = good && drawn(); }
+  ok('board is right after every animation', good);
+  good = true;
+  for (const t of [60, 200, 420, 600]) { // replace the game in the middle of an animation
+    if (S().over) { start('hot'); await wait(50); }
+    let s, m;
+    for (let k = 0; k < 14; k++) { // look for a move that also takes pieces off
+      s = S(); if (s.over) break;
+      m = Rules().moves(s).find(x => (Game().anim(s, x, Rules().apply(s, x)).gone || []).length);
+      if (m || k === 13) break;
+      await step();
+    }
+    if (!s.over && !auto(s)) for (const i of m || pick(s)) if (!(s.phase === 'hop' && i === Rules().moves(s)[0][0])) click(i);
+    await wait(t); start('hot'); await wait(1300); good = good && drawn();
+    if (kind === 'whyrl') for (let k = 0; k < 10; k++) await step();
+    for (let k = 0; k < 4 && !S().over; k++) await step();
+  }
+  ok('new game during an animation', good);
+  ok('Enter starts the game', $('setup').querySelector('button[type=submit],button:not([type])').id === 'go');
+  // a link opened on another game's page
+  const mine = await post('new', { kind, colour: 'b', opt: true }), other = kinds.find(k => k !== kind);
+  await open(`/${other}/#g=${mine.game.id}`);
+  ok('link on the wrong page', await until(() => W().location.pathname === `/${kind}/` && S() && $('p-w').textContent.includes('You')), $('hint').textContent);
+  // reload while the only possible row is waiting to be taken
+  if (kind === 'surj' || kind === 'whyrl') {
+    let done = false;
+    for (let n = 0; n < 40 && !done; n++) {
+      const a = await post('new', { kind, colour: 'w', opt: true }), b = await post('join', { id: a.game.id }), R = Rules(); let s = R.start(true); const moves = [];
+      while (!s.over && !(s.turn === 'w' && auto(s))) { const m = pick(s); moves.push([s.turn, m]); s = R.apply(s, m); }
+      if (s.over || moves.length > 300) continue;
+      for (const [k, [c, move]] of moves.entries()) await post('move', { id: a.game.id, token: (c === 'w' ? a : b).token, round: 1, ply: k, move });
+      for (const key of [`surj.${kind}.seats`, 'surj.seats']) localStorage.setItem(key, JSON.stringify({ [a.game.id]: a.token }));
+      await open(`/${kind}/#g=${a.game.id}`); done = true;
+      ok('only row is taken after a reload', await until(() => S().ply > s.ply, 3500));
+    }
+    if (!done) ok('found a row', false);
+  }
+} catch (e) { ok('script', false, e.stack); }
+fetch('/report', { method: 'POST', body: log.join('\n') + '\nDONE' }); })();
+</script>

@@ -28,10 +28,10 @@ threading.Thread(target=srv.serve_forever, daemon=True).start()
 chrome = shutil.which("chromium") or shutil.which("google-chrome") or sys.exit("Chromium or Chrome is needed")
 
 
-def page(name, seconds):
+def page(name, seconds, *flags):
     profile = tempfile.mkdtemp(dir=str(Path.home()), prefix="holdfast-test-")
     try:
-        p = subprocess.Popen([chrome, "--headless", "--disable-gpu", "--force-prefers-reduced-motion", f"--user-data-dir={profile}", "--window-size=1250,900",
+        p = subprocess.Popen([chrome, "--headless", "--disable-gpu", *flags, f"--user-data-dir={profile}", "--window-size=1250,900",
                               "--remote-debugging-port=0", f"http://127.0.0.1:{srv.server_port}/tests/{name}"],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
@@ -50,6 +50,7 @@ def board(g):
     return [g.stacks] if hasattr(g, "stacks") else [g.r, g.m] if hasattr(g, "r") else [g.b]
 
 
+subprocess.run([sys.executable, str(ROOT / "tests" / "positions.py")], check=True)
 failed = False
 for kind in sys.argv[1:] or server.GAMES:
     text = page(f"engine.html?{kind}", 300)
@@ -61,12 +62,13 @@ for kind in sys.argv[1:] or server.GAMES:
         for m, (turn, over, moves) in zip(g["log"], g["seen"]):
             s.play(m)
             assert (s.turn, s.over) == (turn, over)
-            assert over or not hasattr(s, "moves") or len(s.moves()) == moves
-        assert board(s) == g["board"] and (kind == "dryft" or s.winner == g["winner"])
+            assert over or len(s.moves()) == moves
+        assert board(s) == g["board"] and (s.winner() if kind == "dryft" else s.winner) == g["winner"]
     ends = sum(g["seen"][-1][1] for g in data["games"])
     print(f"ok   {kind}: {len(data['games'])} random games agree in JavaScript and Python ({ends} played to the end)")
     print(f"     {kind}: computer strength {data['wins']}")
-    out = page(f"ui.html?{kind}", 200)
+    out = page(f"ui.html?{kind}", 200, "--force-prefers-reduced-motion")
+    out += "\n" + page(f"motion.html?{kind}", 100)
     print(out.replace("\nDONE", ""), flush=True)
     failed = failed or "FAIL" in out
 sys.exit(failed)

@@ -38,6 +38,17 @@ class Game:
     def can_move(self, colour):
         return any(s and s[-1] == colour and self.targets(i) for i, s in enumerate(self.stacks))
 
+    def moves(self):
+        if self.over:
+            return []
+        if self.ply < 49:
+            return [[i] for i in range(49) if not self.stacks[i]]
+        return [[i, j] for i in range(49) if self.stacks[i][-1:] == self.turn for j in self.targets(i)]
+
+    def winner(self):
+        w, b = (sum(len(s) for s in self.stacks if s[-1:] == c) for c in "wb")
+        return None if w == b else "w" if w > b else "b"
+
     def play(self, move):
         size = 1 if self.ply < 49 else 2
         if (self.over or not isinstance(move, list) or len(move) != size

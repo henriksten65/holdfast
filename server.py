@@ -52,13 +52,13 @@ class Room:
 
     def colour(self, token):
         for c, t in self.seats.items():
-            if isinstance(token, str) and secrets.compare_digest(t.encode(), token.encode()):
+            if isinstance(token, str) and secrets.compare_digest(t.encode(), token.encode("utf-8", "replace")):
                 return c
         raise Problem(403, "You are not a player in this game")
 
     def view(self):
         return {"id": self.id, "kind": self.kind, "opt": self.opt, "version": self.version, "round": self.round,
-                "log": self.log, "ready": len(self.seats) == 2,
+                "log": list(self.log), "ready": len(self.seats) == 2,
                 "resigned": self.resigned, "rematch": sorted(self.rematch)}
 
 
@@ -76,7 +76,7 @@ def room(rid):
 
 
 def api_new(d):
-    if d.get("kind") not in GAMES:
+    if not isinstance(d.get("kind"), str) or d["kind"] not in GAMES:
         raise Problem(400, "Unknown game")
     now = time.time()
     for k in [k for k, r in ROOMS.items() if now - r.seen > MAX_AGE]:

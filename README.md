@@ -22,7 +22,7 @@ made-up syllable with a single vowel, always in capitals. DRYFT was called Holdf
 - Online games through an invitation link, with spectators, resigning and rematches
 - Movement clues: point at (or tap) what you want to move to see every place it can go.
   Something that can't move gets a padlock and an explanation.
-- Before you decide, you see what a move would do: pieces lost, pushed along or turned over
+- With a mouse or keyboard you see what a move would do before you make it: pieces lost, pushed along or turned over
 - Two versions of each game, such as a short game or a random opening
 - Undo (except online), and local games are remembered between visits
 - Works with mouse, touch and keyboard (arrow keys, Enter, Escape)
@@ -110,8 +110,9 @@ Online games live in the server's memory. They are lost when it restarts, and ga
 
     python3 tests/run.py          # all games
     python3 tests/run.py whyrl    # one game
+    python3 tests/positions.py    # only the rules, no browser needed
 
-This needs Chromium or Chrome. It replays random games in both rule engines and compares them, lets the
+This needs Chromium or Chrome. It checks hand-made positions, replays random games in both rule engines and compares them, lets the
 computer levels play each other, and plays through the real pages, including online games.
 
 ## License

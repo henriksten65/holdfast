@@ -40,6 +40,6 @@ const Game = (() => {
       return { gone: s.b.flatMap((p, id) => p && !now.b[id] ? [{ id, svg: art(p) }] : []) };
     },
     card: (s, c) => `${s.res[c]}<small>in reserve</small>`,
-    result: s => { const l = other(s.winner); return s.res[l] ? `${NAME[l]} has no crested pieces left` : `${NAME[l]} has no pieces left to play`; },
+    result: s => { const l = other(s.winner); return s.opt && !s.b.includes(l.toUpperCase()) ? `${NAME[l]} has no crested pieces left` : `${NAME[l]} has no pieces left to play`; },
   };
 })();

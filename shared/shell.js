@@ -30,7 +30,7 @@ document.body.insertAdjacentHTML('afterbegin', `
       `<fieldset id="f-${n}"><legend>${label}</legend><div class="pick">${list.map(([v, t]) =>
         `<label><input type="radio" name="${n}" value="${v}"${v === { mode: 'ai', level: 'medium', colour: 'w', opt: '1' }[n] ? ' checked' : ''}><span>${t}</span></label>`).join('')}</div></fieldset>`).join('')}
   <p id="setup-note"></p>
-  <div class="row"><button value="cancel">Cancel</button><button id="go" value="go" class="main">Start game</button></div>
+  <div class="row"><button type="button" id="setup-cancel">Cancel</button><button id="go" value="go" class="main">Start game</button></div>
 </form></dialog>
 <dialog id="rules" aria-labelledby="rules-title"><h2 id="rules-title">How to play</h2>${$('rules-text').innerHTML}
   <form method="dialog" class="row"><button class="main">Close</button></form></dialog>`);
@@ -41,7 +41,7 @@ const state = () => game.states[game.states.length - 1];
 const finished = () => state().over || !!game.resigned;
 // The player whose pieces give movement clues for this viewer
 const mine = () => game.mode === 'hot' ? state().turn : game.human;
-const myTurn = () => !busy && !sending && !finished() && state().turn === mine() && (game.mode !== 'net' || game.ready);
+const myTurn = () => !busy && !sending && !finished() && state().turn === mine() && (game.mode !== 'net' || (game.ready && !game.gone));
 
 /* ---------- drawing ---------- */
 const place = i => Game.pos(i, tall);
@@ -78,7 +78,7 @@ function lastTrail() {
   const who = game.states[n - 1].turn, out = [];
   for (let k = n - 1; k >= 0 && game.states[k].turn === who && n - k < 9; k--) {
     out.push(...game.log[k]);
-    if (game.states[k].phase === 'set') break;
+    if (['set', 'move', 'push', 'place'].includes(game.states[k].phase)) break; // the turn began here
   }
   return out;
 }
@@ -134,7 +134,8 @@ function renderInfo() {
   if (end) {
     const w = game.resigned ? other(game.resigned) : s.winner, why = game.resigned ? `${NAME[game.resigned]} resigned` : Game.result(s);
     t = (w === null ? 'A draw' : game.mode !== 'hot' && game.human ? (w === game.human ? 'You win' : 'You lose') : `${NAME[w]} wins`) + `: ${why}.`;
-  } else if (game.mode === 'net' && !game.ready) t = 'Waiting for your opponent';
+  } else if (game.gone) t = 'This game is no longer on the server';
+  else if (game.mode === 'net' && !game.ready) t = 'Waiting for your opponent';
   else {
     const who = game.mode !== 'hot' && game.human === s.turn ? 'Your turn' : game.mode === 'ai' ? 'The computer is thinking' : `${NAME[s.turn]}’s turn`;
     t = s.passed ? `${NAME[other(s.turn)]} can’t move and passes. ${who}` : who;
@@ -142,13 +143,14 @@ function renderInfo() {
   if ($('status').textContent !== t) $('status').textContent = t;
   $('undo').hidden = game.mode === 'net';
   $('undo').disabled = busy || undoLength() === null;
-  $('resign').hidden = !(game.mode === 'net' && game.human && game.ready && !end);
+  $('resign').hidden = !(game.mode === 'net' && game.human && game.ready && !end && !game.gone);
   renderNotice(end);
 }
 
 function renderNotice(end) {
   let kind = '';
-  if (game.mode === 'net' && !game.ready) kind = 'invite';
+  if (game.gone) kind = '';
+  else if (game.mode === 'net' && !game.ready) kind = 'invite';
   else if (end && !busy) kind = game.mode !== 'net' ? 'again' : !game.human ? '' : game.rematch.includes(game.human) ? 'asked' : game.rematch.length ? 'offer' : 'rematch';
   const box = $('notice');
   if (box.dataset.kind === kind) return;
@@ -181,7 +183,7 @@ const svg = html => { const g = document.createElementNS('http://www.w3.org/2000
 const at = (i, more = '') => `translate(${place(i)[0]}px,${place(i)[1]}px)${more}`;
 const within = (a, ms) => Promise.race([a.finished.catch(() => { }), new Promise(r => setTimeout(r, ms))]);
 // Game.anim says which pieces travel (fly) and which disappear (gone)
-async function animate(before, m, now) {
+async function animate(before, m, now, mark) {
   if (calm.matches || document.hidden || !Game.anim) return;
   const { fly = [], gone = [] } = Game.anim(before, m, now), air = $('air');
   const flights = fly.map(f => {
@@ -193,7 +195,7 @@ async function animate(before, m, now) {
       { duration: 380, easing: 'ease-in-out', fill: 'forwards' }), 800);
   });
   await Promise.all(flights);
-  if (!gone.length) return;
+  if (!gone.length || mark !== epoch) return;
   for (const { id, svg: s } of gone) {
     const g = svg(s);
     fill(cells.get(id), 'piece', '');
@@ -208,7 +210,7 @@ async function push(m) {
   const mark = epoch, before = state(), now = Rules.apply(before, m);
   busy = true; selected = null;
   $('lines').innerHTML = ''; $('cells').setAttribute('class', '');
-  await animate(before, m, now);
+  await animate(before, m, now, mark);
   if (mark !== epoch) return false; // another game was opened meanwhile
   game.log.push(m); game.states.push(now); busy = false;
   render(); $('air').replaceChildren(); save();
@@ -253,7 +255,7 @@ function undoLength() {
   for (let n = game.log.length - 1; n >= game.floor; n--) if ((game.mode === 'hot' || game.states[n].turn === game.human) && !automatic(game.states[n])) return n;
   return null;
 }
-$('undo').onclick = () => { const n = undoLength(); if (n !== null) { load(game, game.log.slice(0, n)); save(); next(); } };
+$('undo').onclick = () => { if (!game || busy) return; const n = undoLength(); if (n !== null) { load(game, game.log.slice(0, n)); save(); next(); } };
 
 /* ---------- pointer, touch and keyboard ---------- */
 const cellOf = e => { const g = e.target.closest?.('.cell'); return g ? +g.dataset.i : null; };
@@ -327,6 +329,7 @@ function formChanged() {
 }
 form.addEventListener('change', formChanged);
 $('new-open').onclick = () => { formChanged(); $('setup').showModal(); };
+$('setup-cancel').onclick = () => $('setup').close('');
 $('rules-open').onclick = () => $('rules').showModal();
 $('setup').addEventListener('close', async () => {
   if ($('setup').returnValue !== 'go') return;
@@ -351,12 +354,14 @@ async function post(action, data) {
   if (!r.ok) throw new Error(d.error || 'Something went wrong.');
   return d;
 }
+// Shared by all games, so that a link opened on the wrong game's page keeps its seat
+function allSeats() { try { return JSON.parse(localStorage.getItem('surj.seats')) || {}; } catch { return {}; } }
 function remember(d) {
   if (!d.token) return;
-  const seats = store.get('seats') || {};
+  const seats = allSeats();
   seats[d.game.id] = d.token;
   for (const k of Object.keys(seats).slice(0, -30)) delete seats[k];
-  store.set('seats', seats);
+  try { localStorage.setItem('surj.seats', JSON.stringify(seats)); } catch { }
 }
 function stopNet() { netRun++; inbox = null; }
 function enter(d) {
@@ -365,7 +370,7 @@ function enter(d) {
   history.replaceState(null, '', '#g=' + d.game.id);
   const g = { mode: 'net', id: d.game.id, token: d.token, human: d.colour, opt: d.game.opt };
   Object.assign(g, facts(d.game));
-  load(g, d.game.log);
+  load(g, d.game.log); next();
   listen(g, d.game.version);
 }
 const facts = v => ({ round: v.round, ready: v.ready, resigned: v.resigned, rematch: v.rematch });
@@ -375,10 +380,9 @@ async function listen(g, since) {
     try {
       const r = await fetch(`../api/state?id=${encodeURIComponent(g.id)}&since=${since}`), d = await r.json();
       if (run !== netRun) return;
-      if (r.status === 404) { $('status').textContent = d.error; return; }
+      if (r.status === 404) { g.gone = true; return render(); }
       if (!r.ok) throw 0;
-      since = d.game.version; inbox = d.game;
-      drain();
+      since = d.game.version; receive(d.game);
     } catch {
       if (run !== netRun) return;
       flash('Lost contact with the server, trying again…');
@@ -386,6 +390,8 @@ async function listen(g, since) {
     }
   }
 }
+// Answers can overtake each other; an older one must not bring back an old position
+function receive(v) { if (!inbox || v.version >= inbox.version) { inbox = v; drain(); } }
 // Bring the board up to the newest state from the server, one move at a time
 async function drain() {
   if (busy || sending || !inbox || game.mode !== 'net') return;
@@ -393,7 +399,7 @@ async function drain() {
   if (v.round !== g.round) { // rematch: colours are swapped
     try {
       const human = g.token ? (await post('seat', { id: g.id, token: g.token })).colour : null;
-      if (g !== game || busy) return;
+      if (g !== game || busy || g.round === v.round) return;
       g.human = human;
     } catch (e) { return flash(e.message); }
     Object.assign(g, facts(v));
@@ -401,7 +407,7 @@ async function drain() {
     return drain();
   }
   const same = g.log.every((m, i) => !v.log[i] || String(m) === String(v.log[i]));
-  if (!same || v.log.length > g.log.length + 6) { Object.assign(g, facts(v)); return load(g, v.log); }
+  if (!same || v.log.length > g.log.length + 6) { Object.assign(g, facts(v)); load(g, v.log); return next(); }
   while (g.log.length < v.log.length) if (!await push(v.log[g.log.length])) return;
   if (inbox !== v) return drain();
   Object.assign(g, facts(v));
@@ -409,7 +415,7 @@ async function drain() {
 }
 async function send(action) {
   const g = game;
-  try { const d = await post(action, { id: g.id, token: g.token }); if (g === game && (!inbox || d.game.version >= inbox.version)) { inbox = d.game; drain(); } } catch (e) { flash(e.message); }
+  try { const d = await post(action, { id: g.id, token: g.token }); if (g === game) receive(d.game); } catch (e) { flash(e.message); }
 }
 let sure = 0;
 $('resign').onclick = () => { // second click confirms
@@ -421,7 +427,7 @@ $('resign').onclick = () => { // second click confirms
 async function openLink() {
   const id = /^#g=([\w-]+)$/.exec(location.hash)?.[1];
   if (!id) return false;
-  const token = (store.get('seats') || {})[id];
+  const token = allSeats()[id];
   try {
     const d = token ? { ...await post('seat', { id, token }), token } : await post('join', { id });
     remember(d); enter(d);
@@ -429,7 +435,7 @@ async function openLink() {
     return true;
   } catch (e) { history.replaceState(null, '', location.pathname); return e.message; }
 }
-addEventListener('hashchange', openLink);
+addEventListener('hashchange', async () => { const e = await openLink(); if (typeof e === 'string') flash(e); });
 addEventListener('resize', () => { const t = tall; buildBoard(); if (t !== tall && game) render(); });
 
 async function boot() {

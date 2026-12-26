@@ -11,7 +11,7 @@ def opening(opt):
 
 class Game(BaseGame):
     def __init__(self, opt=True):
-        self.b, self.pool = [""] * N, {"w": 6, "g": 8, "b": 10}
+        self.b, self.pool = [""] * N, {"w": 6, "g": 8, "b": 10} if opt else {"w": 5, "g": 7, "b": 9}
         self.won = {c: {"w": 0, "g": 0, "b": 0} for c in "wb"}
         self.goal = (4, 5, 6, 3) if opt else (3, 4, 5, 2)
         self.phase, self.at, self.winner = "place", None, None

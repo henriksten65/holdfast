@@ -3,7 +3,7 @@
 const Rules = (() => {
   const G = Hex.grid(3), N = G.cells.length, KINDS = 'wgb', POOL = 100;
   const start = opt => ({
-    b: Array(N).fill(''), pool: { w: 6, g: 8, b: 10 }, won: { w: { w: 0, g: 0, b: 0 }, b: { w: 0, g: 0, b: 0 } },
+    b: Array(N).fill(''), pool: opt ? { w: 6, g: 8, b: 10 } : { w: 5, g: 7, b: 9 }, won: { w: { w: 0, g: 0, b: 0 }, b: { w: 0, g: 0, b: 0 } },
     goal: opt ? { w: 4, g: 5, b: 6, each: 3 } : { w: 3, g: 4, b: 5, each: 2 },
     turn: 'w', phase: 'place', at: null, claimed: [], passed: false, over: false, winner: null, ply: 0,
   });
